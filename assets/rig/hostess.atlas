@@ -1,0 +1,25 @@
+hostess.png
+size: 1024, 1024
+filter: Linear, Linear
+arm_l
+bounds: 670, 782, 95, 157
+fore_r
+bounds: 611, 2, 110, 282
+glint
+bounds: 905, 782, 67, 67
+hand_l
+bounds: 767, 782, 136, 91
+head
+bounds: 789, 2, 222, 225
+head_blink
+bounds: 225, 782, 220, 224
+head_laugh
+bounds: 2, 782, 221, 225
+head_wink
+bounds: 447, 782, 221, 224
+legs
+bounds: 2, 2, 304, 778
+torso
+bounds: 308, 2, 301, 316
+upper_r
+bounds: 723, 2, 64, 234

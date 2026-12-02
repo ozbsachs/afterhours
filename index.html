@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AFTERHOURS · play money</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/fonts/LilitaOne-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-venue="Rooftop">
+  <div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div><div class="bgfx glow1"></div><div class="bgfx glow2"></div><div class="bgfx beam b1"></div><div class="bgfx beam b2"></div><div class="bgfx sweep"></div><div class="bgfx bokeh"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <header id="top">
+    <div class="sign"><div class="logo">AFTER<span>HOURS</span></div></div>
+    <div id="venueName">ROOFTOP BAR</div>
+  </header>
+
+  <main id="stage">
+    <div class="char nate"><div class="rig"><div class="act"><img data-asset="nate" alt="Nate"><i class="cue point-ring"></i></div></div><span class="tag">NATE</span></div>
+    <div id="machine">
+      <div id="cab">
+      <i class="bulbs"></i><i class="cap tl"></i><i class="cap tr"></i><i class="cap bl"></i><i class="cap br"></i>
+      <div id="meter">
+        <div class="seg" data-i="1"><i class="eq"></i><b>HATS</b></div>
+        <div class="seg" data-i="2"><i class="eq"></i><b>FILTER</b></div>
+        <div class="seg" data-i="3"><i class="eq"></i><b>SNARE</b></div>
+        <div class="seg drop" data-i="4"><i class="eq"></i><b>DROP</b></div>
+        <div class="dslot"><small>MULTIPLIER</small><div id="dropVal"></div></div>
+      </div>
+      <div id="frame">
+        <div id="board">
+          <div id="slots"></div>
+          <div id="dark"></div>
+          <div id="fx"></div>
+        </div>
+      </div>
+      <div class="plaque"><span class="maxwin">MAX WIN 69,420x</span></div>
+      </div>
+      <div id="bonusbar">
+        <span id="bbVenue"></span>
+        <span id="bbSpins"></span>
+        <span id="bbBuild"></span>
+        <span id="bbTotal"></span>
+      </div>
+      <div id="banner"><div class="ic"></div><div class="t"></div><div class="s"></div></div>
+      <div id="popup"></div>
+    </div>
+    <div class="char hostess"><div class="rig"><div class="act"><img data-asset="hostess" alt="Hostess"><i class="cue glint"></i></div></div><span class="tag">HOSTESS</span></div>
+  </main>
+
+  <footer id="hud">
+    <div id="hudL" class="cluster">
+      <button id="modeBtn" class="slab big buy hb" aria-label="Features: bonus buys and bet modes"><img src="assets/ui/buyh.webp" alt="" draggable="false"><span id="modeName" class="chip"></span></button>
+      <div class="smalls hb">
+        <button id="infoBtn" class="slab sm" aria-label="Paytable and rules"><img src="assets/ui/info.webp" alt="" draggable="false"></button>
+        <button id="sound" class="slab sm" aria-label="Sound"><img src="assets/ui/sound.webp" alt="" draggable="false"></button>
+      </div>
+      <div class="val bal hb"><small>BALANCE</small><b id="balance">$0.00</b></div>
+    </div>
+    <div id="hudC" class="cluster">
+      <div class="val win hb"><small>WIN</small><b id="win">$0.00</b></div>
+    </div>
+    <div id="hudR" class="cluster">
+      <div class="val bet hb">
+        <button id="betDown" class="slab xs" aria-label="Bet down"><img src="assets/ui/minus.webp" alt="" draggable="false"></button>
+        <div class="bv"><small>BET</small><b id="bet">$1.00</b><small id="cost"></small></div>
+        <button id="betUp" class="slab xs" aria-label="Bet up"><img src="assets/ui/plus.webp" alt="" draggable="false"></button>
+      </div>
+      <div class="smalls hb">
+        <button id="turbo" class="slab sm speed" aria-label="Speed: normal"><img src="assets/ui/turbo.webp" alt="" draggable="false" class="t1"><img src="assets/ui/turbo-2.webp" alt="" draggable="false" class="t2"></button>
+        <button id="autoBtn" class="slab sm" aria-label="Autoplay"><img src="assets/ui/auto.webp" alt="" draggable="false"><span id="autoN" class="chip"></span></button>
+      </div>
+      <button id="spin" class="slab big hb" aria-label="Spin"><img src="assets/ui/spin.webp" alt="" draggable="false"></button>
+    </div>
+  </footer>
+
+  <div id="flash"></div>
+  <div id="card"><div class="cardbox"></div></div>
+  <div id="scene" role="dialog" aria-label="Bonus"><div class="sbg"></div><div class="sshade"></div><div class="sbody"></div></div>
+  <div id="tier" aria-live="polite"><div class="rays"></div><div class="tglow"></div><div class="tbody"><div class="tword"></div><div class="tamt"></div><div class="tx"></div></div><div class="tfx"></div><div class="ttap">TAP TO SKIP</div></div>
+  <div id="modeMenu"><div class="menubox panel"><h2>FEATURES</h2><div id="modeList"></div><button id="modeClose" class="pbtn">CLOSE</button></div></div>
+  <div id="autoMenu"><div class="menubox panel small"><h2>AUTOPLAY</h2><p class="amsub">Stops on any bonus or when the balance runs short.</p><div id="autoList"></div><button id="autoClose" class="pbtn">CLOSE</button></div></div>
+  <div id="info" role="dialog" aria-label="Paytable and rules"><div class="infobox panel"><div class="infohead"><b>AFTERHOURS &middot; RULES</b><button id="infoClose" class="pbtn" aria-label="Close">CLOSE</button></div><div id="infoBody"></div></div></div>
+  <div id="debug" hidden></div>
+  <div id="loading">LOADING THE NIGHT...</div>
+</div>
+<script src="config.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script type="module" src="js/rig.js"></script>
+</body>
+</html>
