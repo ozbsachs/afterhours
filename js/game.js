@@ -602,7 +602,7 @@
   const venueArt = v => 'bg-' + v.toLowerCase();
   const venueBg = v => AS.url(AS.has(venueArt(v)) ? venueArt(v) : 'bg-rooftop');
   function setVenue(v) {
-    const app = $('#app'); app.dataset.venue = v; $('#venueName').textContent = VENUE_INFO[v][0] + (VENUE_INFO[v][1] ? ' · ' + VENUE_INFO[v][1] : '');
+    const app = $('#app'); app.dataset.venue = v; $('#venueName').textContent = VENUE_INFO[v][0] + (VENUE_INFO[v][1] ? ' · ' + VENUE_INFO[v][1] : ''); if (app.classList.contains('cast')) layout();
     app.classList.toggle('ownbg', v !== 'Rooftop' && AS.has(venueArt(v))); app.classList.toggle('artbg', AS.has(venueArt(v))); setBg(venueBg(v));
   }
   const TITLE_ART = { Beach: 'title-wristbands', Warehouse: 'title-bassdrop', VOLTA: 'title-strobe', Yacht: 'title-afterparty' };
@@ -898,12 +898,27 @@
     const st = $('#stage'), w = st.clientWidth, h = st.clientHeight;
     const portrait = window.matchMedia('(max-aspect-ratio: 4/5)').matches;
     const short = window.matchMedia('(max-height: 500px) and (min-aspect-ratio: 5/4)').matches;   // phone landscape: slab columns either side
-    const sideW = short ? Math.max(150, w * 0.34) : portrait ? 0 : Math.max(220, w * 0.42);   // room kept for the characters beside the cabinet
-    const availW = w - (portrait ? 12 : 16) - sideW, availH = h - (portrait ? Math.min(h * 0.2, innerHeight * 0.13) : 6);
-    let cell = 150;
+    // desktop "cast" layout (Oz 2026-12-02, Sleigh Showdown reference): board centred at full height,
+    // one character full height each side tucked behind the cabinet edge, logo top-left, HUD over the bottom
+    const cast = !portrait && !short && innerWidth / innerHeight >= 1.25 && innerHeight > 500;
+    const app = $('#app'); app.classList.toggle('cast', cast);
+    const H = cast ? innerHeight : h, W = cast ? innerWidth : w;
+    const hudRes = cast ? Math.max(58, Math.min(86, H * 0.085)) : 0;   // room under the cabinet for the WIN read-out
+    const sideW = short ? Math.max(150, w * 0.34) : portrait ? 0 : cast ? Math.max(2 * 220, W * 0.33) : Math.max(220, w * 0.42);
+    const availW = W - (portrait ? 12 : 16) - sideW, availH = cast ? H - 10 - hudRes : h - (portrait ? Math.min(h * 0.2, innerHeight * 0.13) : 6);
+    let cell = cast ? 190 : 150;
     while (cell > (short ? 28 : 36) && (cabW(cell) > availW || cabH(cell) + bbH(cell) > availH)) cell--;
     document.documentElement.style.setProperty('--cell', cell + 'px'); CELL = cell;
     document.documentElement.style.setProperty('--machW', Math.round(cabW(cell)) + 'px');
+    if (cast) {
+      const gap = (W - cabW(cell)) / 2, tuck = Math.min(46, gap * 0.14);
+      const logoB = $('#top').getBoundingClientRect().bottom;   // sign plus the venue line when a bonus venue shows it
+      const set = (k, v) => document.documentElement.style.setProperty(k, Math.round(v) + 'px');
+      set('--castW', gap + tuck);                                       // each character's box: the side gap plus a tuck behind the cabinet
+      set('--logoW', gap - 30);                                         // the logo never reaches the cabinet
+      set('--nateH', Math.min(H * 0.9, H - logoB - 16));                 // Nate stands under the logo
+      set('--hostH', H * 0.93);
+    }
     placeCues();
   }
   // the glint sits on the hostess's glass and the ring on Nate's pointing hand (fractions of each still)
