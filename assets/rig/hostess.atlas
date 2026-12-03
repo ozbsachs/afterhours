@@ -1,25 +1,35 @@
-hostess.png
-size: 1024, 1024
+hostess.webp
+size: 1024, 2048
 filter: Linear, Linear
 arm_l
-bounds: 670, 782, 95, 157
+bounds: 482, 961, 101, 160
+flute
+bounds: 433, 961, 47, 171
 fore_r
-bounds: 611, 2, 110, 282
+bounds: 92, 961, 109, 232
 glint
-bounds: 905, 782, 67, 67
+bounds: 759, 961, 67, 67
 hand_l
-bounds: 767, 782, 136, 91
+bounds: 585, 961, 61, 94
 head
-bounds: 789, 2, 222, 225
+bounds: 247, 674, 243, 284
 head_blink
-bounds: 225, 782, 220, 224
+bounds: 492, 674, 243, 284
 head_laugh
-bounds: 2, 782, 221, 225
+bounds: 2, 674, 243, 285
 head_wink
-bounds: 447, 782, 221, 224
-legs
-bounds: 2, 2, 304, 778
+bounds: 737, 674, 243, 284
+leg_b
+bounds: 236, 2, 209, 623
+leg_f
+bounds: 2, 2, 232, 670
+pelvis
+bounds: 203, 961, 228, 227
+sarong
+bounds: 447, 2, 263, 365
+shades
+bounds: 648, 961, 109, 73
 torso
-bounds: 308, 2, 301, 316
+bounds: 712, 2, 205, 333
 upper_r
-bounds: 723, 2, 64, 234
+bounds: 2, 961, 88, 238

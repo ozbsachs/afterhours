@@ -1,0 +1,13 @@
+bouncer.webp
+size: 2048, 2048
+filter: Linear, Linear
+barge
+bounds: 766, 830, 635, 794
+cross
+bounds: 2, 2, 394, 826
+kick
+bounds: 398, 2, 712, 818
+punch
+bounds: 2, 830, 762, 805
+windup
+bounds: 1112, 2, 565, 808

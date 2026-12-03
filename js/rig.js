@@ -11,10 +11,10 @@ const RIG_H = 1200;                                  // both rigs share their st
 const RIG_W = { nate: 418, hostess: 441 };
 const STILL = { nate: 'assets/nate.png', hostess: 'assets/hostess.png' };
 const MOVES = {   // game hook -> animation (a character without that move plays its cheer)
-  nate: { idle: 'idle', cheer: 'cheer', bigwin: 'bigwin', point: 'point', toast: 'cheer' },
-  hostess: { idle: 'idle', cheer: 'cheer', bigwin: 'bigwin', toast: 'toast', point: 'cheer' },
+  nate: { idle: 'idle', cheer: 'cheer', bigwin: 'bigwin', point: 'point', toast: 'cheer', jump: 'cheer' },
+  hostess: { idle: 'idle', cheer: 'cheer', bigwin: 'bigwin', toast: 'toast', point: 'point', jump: 'jump' },   // v3: she leads every win (Oz: "shes the main one to jump on wins")
 };
-const RANK = { idle: 0, cheer: 1, point: 2, toast: 2, bigwin: 3 };
+const RANK = { idle: 0, cheer: 1, jump: 1, point: 2, toast: 2, bigwin: 3 };
 const OVER = { side: 0.75, top: 0.12 };   // canvas overhang, as a share of the box height
 
 let runtime = null;

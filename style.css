@@ -101,7 +101,7 @@ html.dbg .sym .lbl.dbg { display: block; }
 @keyframes winPulse { from { transform: scale(1); } to { transform: scale(1.13); } }
 @keyframes winGlow { from { opacity: 0.35; } to { opacity: 0.95; } }
 #board .cell .sym { transition: opacity 0.2s; }
-#board.showwin .cell:not(.win) .sym { opacity: 0.35; }
+/* v8 win show: no dimming of the board; the comet (#winfx canvas) and the swell carry the win */
 .cell.mark .sym { outline: 3px solid var(--mag); outline-offset: -3px; }
 .cell.raised { z-index: 6; }
 /* the drop multiplier on a winning cell: a small corner badge (top left; the Neon wild's own multiplier sits top right) */
@@ -248,6 +248,8 @@ html.dbg .sym .lbl.dbg { display: block; }
 .sym.glow.img img { filter: drop-shadow(0 0 calc(var(--cell) * 0.04) var(--teal)) drop-shadow(0 0 calc(var(--cell) * 0.12) rgb(var(--teal-rgb) / 0.7)); animation: glowstick 1.6s ease-in-out infinite alternate; }
 @keyframes glowstick { from { opacity: 0.75; } to { opacity: 1; } }
 .cell .ring { position: absolute; inset: 4%; border-radius: 50%; border: 3px solid var(--c, var(--gold)); box-shadow: 0 0 14px var(--c, var(--gold)); pointer-events: none; z-index: 3; }
+#winfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.popring { position: absolute; border-radius: 50%; pointer-events: none; opacity: 0; border: max(2px, calc(var(--cell) * 0.028)) solid color-mix(in srgb, var(--c, var(--text)) 55%, white); box-shadow: 0 0 12px var(--c, var(--text)), inset 0 0 8px var(--c, var(--text)); }
 .spark { position: absolute; width: max(5px, calc(var(--cell) * 0.07)); height: max(5px, calc(var(--cell) * 0.07)); border-radius: 50%; box-shadow: 0 0 6px currentColor; pointer-events: none; }
 .mult { transform-origin: 70% 30%; }
 
@@ -350,7 +352,7 @@ img[src*="sym-laser"] { -webkit-mask-image: linear-gradient(60deg, var(--night) 
 #banner.artword .ic { height: clamp(90px, calc(var(--cell) * 1.9), 240px); margin: 0 auto 4px; }
 #banner.artword { background: radial-gradient(ellipse, rgb(var(--night-rgb) / 0.6) 25%, transparent 70%); }
 /* pay tag on each winning way (Oz 2026-12-02, like FRIES): pay in gold, the multiplier in a magenta chip */
-.paytag { position: absolute; z-index: 9; transform: translate(-50%, -50%); white-space: nowrap; font-family: var(--display); font-weight: 400; letter-spacing: 1px;
+.paytag { position: absolute; z-index: 9; transform: translate(0, -50%); transform-origin: 0 50%; white-space: nowrap; font-family: var(--display); font-weight: 400; letter-spacing: 1px;
   font-size: max(12px, calc(var(--cell) * 0.2)); line-height: 1; padding: 3px 8px; border-radius: 8px; background: rgb(var(--night-rgb) / 0.88);
   border: 1.5px solid var(--c, var(--accent)); box-shadow: 0 0 10px var(--c, var(--accent)); color: var(--text); opacity: 0; pointer-events: none; }
 .paytag em { font-style: normal; color: var(--gold); text-shadow: 0 0 6px rgb(var(--gold-rgb) / 0.6); }
@@ -652,7 +654,9 @@ img[src*="sym-laser"] { -webkit-mask-image: linear-gradient(60deg, var(--night) 
 #popup { bottom: auto; top: calc(var(--rail) * 1.6 + var(--cell) * 4.1); font-size: clamp(18px, calc(var(--cell) * 0.3), 34px); background: rgb(var(--night-rgb) / 0.82); padding: 3px 16px; border-radius: 999px;
   box-shadow: 0 0 0 1.5px var(--accent), 0 0 14px var(--accent); text-shadow: var(--stroke); }
 #popup em { font-style: normal; color: var(--gold); }
-.paytag { font-size: max(12px, calc(var(--cell) * 0.17)); padding: 2px 8px; }
+/* the pay tag is a compact pill in the seam between two rows (js placeTag): its height stays inside the two cells' empty margins (about 0.1 cell each) */
+.paytag { font-size: clamp(11px, calc(var(--cell) * 0.135), 20px); padding: max(0px, calc(var(--cell) * 0.012)) max(5px, calc(var(--cell) * 0.05)); border-width: 1px; border-radius: 999px; box-shadow: 0 0 6px var(--c, var(--accent)); }
+.paytag .x { padding: 0 4px; margin-left: 4px; border-radius: 999px; }
 .sym.band.img .val { font-size: max(11px, calc(var(--cell) * 0.19)); }
 .envelope { font-family: var(--display); }
 #loading { font-family: var(--display); }
@@ -755,3 +759,374 @@ img[src*="sym-laser"] { -webkit-mask-image: linear-gradient(60deg, var(--night) 
 #app.cast .char .act > img { max-height: calc(100% - 4px); max-width: 100%; margin-bottom: 4px; }
 #app.cast #hud { position: absolute; left: 0; right: 0; bottom: 0; grid-row: 1; }
 #app.cast #hud::before { height: 120%; }
+
+/* symbol hierarchy pass (Oz 2026-12-02) ----------
+   "make the lower symbols 10, J, Q, K, A much thinner and make our premium symbols bolder/bigger and more easy to identify".
+   Lows: thin single-tube neon art (style/recraft/export_thin_lows.py), drawn at ~85% of the cell so they sit back.
+   Premiums: ~110% of the cell (over the cell edge a little, raised over their neighbours), a crisp dark outline and a rim glow in each
+   symbol's own colour (the same colour as its win glow: model pink, salt gold, wristbands teal, vinyl magenta, shades cyan).
+   Sizes use the independent `scale` property about the cell centre, so winPop/LAND transforms and the comet path through cell centres are untouched.
+   The outline sits on the static base art only (rasterised once; the idle moves are transforms on .pc around it). Board only: the paytable keeps its own sizes. */
+#board .sym.low { scale: 0.94; }
+#board .cell:has(> .sym.high) { z-index: 3; }   /* a premium's overhang sits over the lows next to it; .cell.raised (6) and #dark (5) stay above */
+#board .sym.high { scale: 1.2; --rim: var(--text-rgb); --ol: max(1.5px, calc(var(--cell) * 0.022)); }
+#board .sym.high-model { --rim: var(--pink-rgb); scale: 1.17; }
+#board .sym.high-champagne { --rim: var(--gold-rgb); scale: 1.22; }
+#board .sym.high-wristbands { --rim: var(--teal-rgb); scale: 1.18; }
+#board .sym.high-vinyl { --rim: var(--mag-rgb); scale: 1.16; }
+#board .sym.high-shades { --rim: var(--cyan-rgb); scale: 1.26; }   /* the widest, flattest premium: drawn biggest so it holds its weight */
+#board .sym.art.high .pc > img:not(.lab):not(.f-wink):not(.f-glass):not(.part) {
+  filter: drop-shadow(var(--ol) 0 0 var(--ink)) drop-shadow(calc(var(--ol) * -1) 0 0 var(--ink)) drop-shadow(0 var(--ol) 0 var(--ink)) drop-shadow(0 calc(var(--ol) * -1) 0 var(--ink))
+          drop-shadow(0 0 calc(var(--cell) * 0.045) rgb(var(--rim) / 0.95)) drop-shadow(0 0 calc(var(--cell) * 0.11) rgb(var(--rim) / 0.55)); }
+/* the hostess's wink and glass frames swap in over the base: same outline, no second rim glow (it would double the halo) */
+#board .sym.art.high .pc > img.f-wink, #board .sym.art.high .pc > img.f-glass {
+  filter: drop-shadow(var(--ol) 0 0 var(--ink)) drop-shadow(calc(var(--ol) * -1) 0 0 var(--ink)) drop-shadow(0 var(--ol) 0 var(--ink)) drop-shadow(0 calc(var(--ol) * -1) 0 var(--ink)); }
+/* ===================== fix round 1 (judge 55, 2026-12-03) ===================== */
+/* item 2: the bonus bar hangs clear of the MAX WIN plaque (--bbGap is the plaque's lower half plus 5 px, set by layout()); its text shrinks
+   to stay on one row (fitBar). One-line read-outs never wrap: they shrink to fit (fitText). */
+#bonusbar { margin-top: var(--bbGap, 16px); row-gap: 6px; column-gap: 0.5em; }
+#bonusbar span { padding: 0.2em 0.75em; }
+#venueName, .val b, #cost { white-space: nowrap; }
+@media (max-aspect-ratio: 4/5), (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  #bbVenue { display: none; }                 /* phones: the venue line under the logo names the bonus already */
+  .val.bet #cost .cn { display: none; }      /* phones: the armed mode's chip on the buy slab names the mode; the cost shows the price */
+}
+/* item 2, phone portrait: WIN takes its own row right under the board (6+ digit wins fit), balance and bet under it, then the slabs */
+@media (max-aspect-ratio: 4/5) {
+  #hud { grid-template-areas: "win win win win win" "bal bal . bet bet" "buy sl . sr spin"; row-gap: 6px; }
+  .val.win { flex-direction: row; justify-content: center; align-items: baseline; gap: 10px; justify-self: stretch; }
+}
+/* item 4, phone landscape: the logo moves to the top of the left slab column, so the board takes the stage height; the characters keep a
+   small side each or step out (#app.nochars) when they would cost the board; the Guest List card fits the short screen */
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  #app { grid-template-rows: minmax(0, 1fr); grid-template-areas: "hudL stage hudR"; }
+  /* WIN tops the right slab column (over SPIN), so the stage gets the full height */
+  #hudC { position: absolute; grid-area: hudR; left: 0; right: 0; top: 0; padding: 8px 6px 0; justify-self: stretch; align-self: start; }
+  .val.win { flex-direction: column; align-items: center; gap: 2px; } .val.win b { font-size: 18px; }
+  #hudR { margin-top: 46px; }
+  #top { position: absolute; grid-area: hudL; left: 0; right: 0; top: 0; z-index: 4; flex-direction: column; align-items: center; gap: 2px; padding: 6px 6px 0; pointer-events: none; }
+  #top .sign { padding: 2px 7px 3px; max-width: 100%; }
+  #top .sign::before, #top .sign::after { display: none; }
+  #top .logo.img, #top .logo { max-width: 100%; }
+  #top .logo.img img { height: auto; max-height: 30px; max-width: 100%; }
+  #venueName { font-size: 10px; letter-spacing: 1px; max-width: 100%; text-align: center; }
+  #hudL { margin-top: 54px; }   /* the left slab column starts under the logo */
+  #bbTotal { display: none; }   /* the WIN read-out right under the bar carries the running total; the bar keeps one row */
+  #app.nochars .char { display: none; }
+  #card { padding: 8px; }
+  .cardbox { padding: 10px 16px 8px; max-height: calc(100% - 4px); overflow-y: auto; }
+  .cardbox img.title { max-height: 13vh; margin-bottom: 0; }
+  .cardbox h1 { font-size: 26px; }
+  .cardbox h2 { font-size: 18px; margin-bottom: 4px; }
+  .cardbox p { font-size: 14px; margin: 5px 0; }
+  .cardbox .big { font-size: 30px; }
+  .cardbox .tap { margin-top: 4px; }
+  .cbtns { margin-top: 8px; } .cbtn { padding: 8px 10px; }
+  .envelope { width: 150px; height: 82px; margin: 54px auto 6px; font-size: 18px; }   /* the top margin is the open flap's headroom (60% of the height) */
+  .envelope .seal { width: 26px; height: 26px; }
+}
+/* item 9, desktop cast: the three HUD clusters sit together under the board (the slabs a little smaller), so both characters stand
+   full height with their feet in view; the logo fills its corner; the bonus venue line stays on one line (fitText shrinks it) */
+#app.cast { --big: clamp(64px, 10vh, 100px); --sm: calc(var(--big) * 0.46); --xs: calc(var(--big) * 0.36); }
+#app.cast #hud { grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); gap: 0 clamp(14px, 1.8vw, 30px); }
+#app.cast #hudL { grid-column: 2; justify-self: end; } #app.cast #hudC { grid-column: 3; } #app.cast #hudR { grid-column: 4; justify-self: start; }
+#app.cast #top { left: 14px; }
+#app.cast #top .sign { padding: 6px 12px 7px; }
+#app.cast #top .logo.img img { max-height: clamp(48px, 12vh, 128px); }
+#app.cast #venueName { max-width: 100%; }
+
+/* the salt tray's base is cut without the spoon: the spoon carries the outline on its own */
+#board .sym.art.high-champagne .pc > img.spoon { filter: drop-shadow(var(--ol) 0 0 var(--ink)) drop-shadow(0 var(--ol) 0 var(--ink)) drop-shadow(calc(var(--ol) * -1) 0 0 var(--ink)) drop-shadow(0 calc(var(--ol) * -1) 0 var(--ink)); }
+
+
+/* bouncer character (Oz 2026-12-02) */
+/* js/bouncer.js draws him on its own fixed canvas (#bouncerfx, z 60) with the thrown symbols above it (#bouncerfly, z 61), both pointer-events none.
+   While he is on, Nate steps out of his spot (the bouncer lands there) and comes back as he leaves. */
+#app .char.nate { transition: opacity 0.18s ease-out; }
+html.ah-bouncing #app .char.nate { opacity: 0; transition: none; }
+#bouncerfly .bfly img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* fix round 2 (Oz 2026-12-03) */
+/* A. splash / load screen (lobby checklist row 18): logo, three feature cards, MAX WIN, load bar, CONTINUE slab, "don't show again" */
+#splash { position: absolute; inset: 0; z-index: 62; display: none; align-items: center; justify-content: center; overflow: hidden; background: var(--ink); padding: max(10px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom)); }
+#splash.on { display: flex; }
+#splash .spbg { position: absolute; inset: -4%; background: var(--ink) center / cover no-repeat; filter: saturate(1.1) brightness(0.55); animation: spDrift 30s ease-in-out infinite alternate; }
+#splash .spbg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgb(var(--purple-rgb) / 0.35), rgb(var(--night-rgb) / 0.9) 75%); }
+@keyframes spDrift { from { transform: scale(1.02) translateX(-1%); } to { transform: scale(1.08) translateX(1%); } }
+#splash .spbox { position: relative; width: min(1060px, 100%); max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 1.8vh, 18px); text-align: center; }
+#splash .splogo { line-height: 0; }
+#splash .splogo img { height: clamp(54px, 15vh, 150px); width: auto; max-width: 86vw; filter: drop-shadow(0 0 14px rgb(var(--mag-rgb) / 0.6)); }
+#splash .splogo .txt { font-family: var(--display); font-size: clamp(34px, 9vh, 80px); line-height: 1; color: var(--mag-lt); text-shadow: 0 0 6px var(--mag), 0 0 22px var(--mag); }
+#splash .spcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(8px, 1.6vw, 20px); width: 100%; }
+#splash .spcard { --c: var(--mag); position: relative; border-radius: 16px; padding: clamp(8px, 1.6vh, 16px) clamp(8px, 1.2vw, 14px); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--c) 22%, var(--purple)), rgb(var(--ink-rgb) / 0.96) 72%);
+  box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.22), 0 0 0 3px var(--night), 0 0 0 4.5px color-mix(in srgb, var(--c) 80%, transparent), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent), inset 0 1px 0 rgb(var(--text-rgb) / 0.2);
+  opacity: 0; transform: translateY(18px); animation: spIn 0.5s ease-out forwards; }
+#splash .spcard.c1 { --c: var(--yellow); animation-delay: 0.1s; } #splash .spcard.c2 { --c: var(--cyan); animation-delay: 0.22s; } #splash .spcard.c3 { --c: var(--mag); animation-delay: 0.34s; }
+@keyframes spIn { to { opacity: 1; transform: none; } }
+#splash .spart { height: clamp(56px, 19vh, 190px); width: 100%; display: flex; align-items: center; justify-content: center; gap: 4%; }
+#splash .spart img { max-height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 4px 8px rgb(var(--night-rgb) / 0.8)); }
+#splash .c1 .spart { flex-direction: column; gap: 2px; }
+#splash .c1 .spart img { max-height: 62%; }
+#splash .c1 .spart em { font-style: normal; font-family: var(--display); font-size: clamp(18px, 5vh, 46px); line-height: 1; color: var(--text); -webkit-text-stroke: 1.5px var(--yellow); paint-order: stroke fill; text-shadow: 0 0 8px var(--yellow), 0 0 22px var(--yellow); }
+#splash .c2 .spart img.vip { max-height: 92%; }
+#splash .c3 .spart img { max-height: 104%; }
+#splash .spcard b { font-family: var(--display); font-weight: 400; letter-spacing: 2px; font-size: clamp(15px, 2.9vh, 26px); line-height: 1; color: var(--text); text-shadow: 0 0 8px var(--c), 0 0 18px var(--c), 0 2px 0 var(--night); }
+#splash .spcard p { margin: 0; font-family: var(--display); font-size: clamp(11px, 1.75vh, 16px); line-height: 1.2; letter-spacing: 0.4px; color: rgb(var(--text-rgb) / 0.86); }
+#splash .spcard p em { font-style: normal; color: var(--c); }
+#splash .spmax { font-family: var(--display); letter-spacing: 3px; font-size: clamp(14px, 2.6vh, 24px); color: var(--text); text-shadow: var(--stroke, 0 2px 0 var(--night)); }
+#splash .spmax b { font-weight: 400; color: var(--gold); font-size: 1.45em; letter-spacing: 2px; text-shadow: 0 0 10px rgb(var(--gold-rgb) / 0.8), 0 3px 0 var(--night); }
+#splash .spfoot { position: relative; display: flex; align-items: center; justify-content: center; min-height: clamp(48px, 8.5vh, 74px); width: min(380px, 90%); }
+#splash .spbar { position: absolute; left: 0; right: 0; top: 50%; height: 14px; margin-top: -7px; border-radius: 999px; background: var(--night); box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.25), 0 0 0 3px var(--night), 0 0 0 4px rgb(var(--mag-rgb) / 0.7); overflow: visible; transition: opacity 0.3s; }
+#splash .spbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--mag), var(--cyan)); box-shadow: 0 0 10px var(--mag); transition: width 0.25s ease-out; }
+#splash .spbar span { position: absolute; left: 0; right: 0; top: 18px; font-family: var(--display); font-size: 12px; letter-spacing: 3px; color: var(--mag-lt); }
+#splash.ready .spbar { opacity: 0; }
+/* CONTINUE: a Carved Slab button (stone face, night gap, neon rim) */
+#splash .go { position: relative; font-family: var(--display); font-size: clamp(20px, 3.6vh, 32px); letter-spacing: 4px; color: var(--text); padding: 0.42em 1.6em; border: 0; border-radius: 16px; cursor: pointer; opacity: 0; pointer-events: none; transform: scale(0.8);
+  background: linear-gradient(180deg, rgb(var(--text-rgb) / 0.32), rgb(var(--stone-rgb)) 10%, rgb(var(--purple-rgb)) 52%, var(--night)); text-shadow: 0 0 10px var(--mag), 0 2px 0 var(--night);
+  box-shadow: 0 0 0 1.5px rgb(var(--text-rgb) / 0.3), 0 0 0 4px var(--night), 0 0 0 6px var(--mag), 0 0 24px var(--mag), inset 0 2px 0 rgb(var(--text-rgb) / 0.3), inset 0 -4px 0 rgb(var(--night-rgb) / 0.6); transition: opacity 0.3s, transform 0.3s; }
+#splash.ready .go { opacity: 1; pointer-events: auto; transform: none; animation: spPulse 1.6s ease-in-out 0.4s infinite; }
+#splash .go:active { transform: translateY(2px) scale(0.97); }
+@keyframes spPulse { 50% { box-shadow: 0 0 0 1.5px rgb(var(--text-rgb) / 0.3), 0 0 0 4px var(--night), 0 0 0 6px var(--mag-lt), 0 0 40px var(--mag), inset 0 2px 0 rgb(var(--text-rgb) / 0.3), inset 0 -4px 0 rgb(var(--night-rgb) / 0.6); } }
+#splash .spskip { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: clamp(11px, 1.6vh, 14px); letter-spacing: 1px; color: rgb(var(--text-rgb) / 0.7); cursor: pointer; user-select: none; }
+#splash .spskip input { appearance: none; width: 18px; height: 18px; margin: 0; border-radius: 5px; background: var(--night); box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.35), 0 0 0 2.5px var(--night), 0 0 0 3.5px rgb(var(--cyan-rgb) / 0.6); cursor: pointer; display: grid; place-items: center; }
+#splash .spskip input:checked::after { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+#splash .spskip input:focus-visible, #splash .go:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+#splash.out { animation: spOut 0.45s ease-in forwards; }
+@keyframes spOut { to { opacity: 0; transform: scale(1.04); } }
+/* phone portrait: the cards stack as rows, art left, words right */
+@media (orientation: portrait) and (max-width: 820px) {
+  #splash .spcards { grid-template-columns: 1fr; gap: 12px; width: min(460px, 100%); }
+  #splash .spcard { display: grid; grid-template-columns: 34% 1fr; grid-template-rows: auto 1fr; column-gap: 10px; row-gap: 3px; text-align: left; align-items: center; padding: 8px 12px; }
+  #splash .spart { grid-row: 1 / span 2; height: clamp(58px, 11vh, 110px); }
+  #splash .spcard b { align-self: end; font-size: clamp(15px, 2.4vh, 24px); }
+  #splash .spcard p { align-self: start; font-size: clamp(11px, 1.6vh, 16px); }
+  #splash .splogo img { height: clamp(54px, 11vh, 120px); }
+  #splash .c1 .spart em { display: none; }
+  #splash .c1 .spart img { max-height: 100%; }
+}
+/* short landscape (phones on their side): tighter art and words */
+@media (max-height: 480px) and (orientation: landscape) {
+  #splash .spbox { gap: 5px; }
+  #splash .splogo img { height: clamp(40px, 13vh, 70px); }
+  #splash .spart { height: clamp(44px, 17vh, 80px); }
+  #splash .spcard { padding: 6px 8px; border-radius: 12px; }
+  #splash .spcard b { font-size: 15px; } #splash .spcard p { font-size: 11px; }
+  #splash .spmax { font-size: 13px; } #splash .spfoot { min-height: 42px; } #splash .go { font-size: 19px; }
+}
+
+/* B. Guest List reveal (judge 55 item 5): a drawn envelope (Recraft) that shakes, tears open, slides a card out, and shuffles the venues */
+.cardbox.guest { max-width: 560px; }
+.cardbox.guest .tap { opacity: 0.4; }
+#env2 { --ew: min(340px, 74vw, 44vh); position: relative; width: var(--ew); height: calc(var(--ew) / 1.708 * 1.82); margin: 6px auto 8px; }
+#env2 .ewrap { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ew) / 1.708); }
+#env2 .eback { position: absolute; left: 3%; right: 3%; top: 3%; bottom: 4%; border-radius: 6px; background: linear-gradient(180deg, var(--gold-dk), color-mix(in srgb, var(--gold-dk) 60%, var(--night))); box-shadow: inset 0 10px 18px rgb(var(--night-rgb) / 0.7); }
+#env2 .ebody, #env2 .eflap { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#env2 .eflap.l { clip-path: polygon(0 0, 50.4% 0, 48% 30%, 51.5% 46%, 47.5% 62%, 50.5% 100%, 0 100%); transform-origin: 30% 0; }
+#env2 .eflap.r { clip-path: polygon(50.4% 0, 100% 0, 100% 100%, 50.5% 100%, 47.5% 62%, 51.5% 46%, 48% 30%); transform-origin: 70% 0; }
+#env2 .ecard { --vc: var(--gold); position: absolute; left: 10%; right: 10%; bottom: 8%; height: 86%; border-radius: 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--vc) 26%, var(--purple)), var(--ink) 75%);
+  box-shadow: 0 0 0 1.5px rgb(var(--text-rgb) / 0.35), 0 0 0 4px var(--night), 0 0 0 5.5px var(--vc), 0 0 22px var(--vc); transition: box-shadow 0.2s; }
+#env2 .ereel { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+#env2 .eitem { height: calc(var(--ew) / 1.708 * 0.86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; padding: 0 6%; }
+#env2 .eitem img { max-width: 92%; max-height: 52%; object-fit: contain; filter: drop-shadow(0 0 8px var(--ic)); }
+#env2 .eitem b { font-family: var(--display); font-weight: 400; letter-spacing: 4px; font-size: calc(var(--ew) * 0.075); line-height: 1; color: var(--text); text-shadow: 0 0 8px var(--ic), 0 0 18px var(--ic), 0 2px 0 var(--night); }
+#env2 .ecard.landed { animation: eLand 0.9s ease-out; }
+@keyframes eLand { 0% { filter: brightness(2.2); } 100% { filter: brightness(1); } }
+#env2 .ecard .eblur { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--ink), transparent 22%, transparent 78%, var(--ink)); opacity: 0.85; transition: opacity 0.3s; }
+#env2 .ecard.landed .eblur { opacity: 0; }
+#envSub { min-height: 2.4em; }
+@media (max-height: 480px) and (orientation: landscape) {
+  #env2 { --ew: min(250px, 40vw, 56vh); margin: 0 auto 2px; }
+  .cardbox.guest img.title { max-height: 12vh; }
+  .cardbox.guest h1 { font-size: clamp(22px, 7vh, 34px); }
+  .cardbox.guest p { margin: 2px 0; font-size: 13px; }
+  .cardbox.guest .tap { margin-top: 2px; }
+}
+
+/* C. special banners (judge 55 item 8): neon-sign lettering on a dark plate in the special's own colour, quick flicker in and out */
+#banner.special { --sc: var(--mag); background: none; padding: 0; }
+#banner.special.sp-bouncer { --sc: var(--pink); } #banner.special.sp-glowstick { --sc: var(--yellow); } #banner.special.sp-saltShaker { --sc: var(--cyan); }
+#banner.special.sp-laser { --sc: var(--blue); } #banner.special.sp-champagneSpray { --sc: var(--gold); } #banner.special.sp-neonWild { --sc: var(--mag); }
+#banner.special .t, #banner.special .s { position: relative; }
+#banner.special .t { display: block; width: fit-content; margin: 0 auto; font-family: var(--neon, var(--display)); font-size: clamp(26px, calc(var(--cell) * 0.62), 76px); letter-spacing: 4px; line-height: 1; padding: 0.28em 0.6em 0.24em; border-radius: 18px;
+  color: color-mix(in srgb, var(--sc) 30%, white); -webkit-text-stroke: max(1.5px, calc(var(--cell) * 0.018)) var(--sc); paint-order: stroke fill;
+  text-shadow: 0 0 2px var(--sc), 0 0 8px var(--sc), 0 0 22px var(--sc), 0 0 44px color-mix(in srgb, var(--sc) 60%, transparent);
+  background: linear-gradient(180deg, rgb(var(--stone-rgb) / 0.96), rgb(var(--night-rgb) / 0.97) 55%, rgb(var(--ink-rgb) / 0.98));
+  box-shadow: 0 0 0 1.5px rgb(var(--text-rgb) / 0.22), 0 0 0 4px var(--night), 0 0 0 5.5px var(--sc), 0 0 20px color-mix(in srgb, var(--sc) 70%, transparent), 0 10px 26px rgb(var(--night-rgb) / 0.85), inset 0 1px 0 rgb(var(--text-rgb) / 0.2); }
+#banner.special .s { display: block; width: fit-content; margin: 8px auto 0; font-family: var(--display); font-weight: 400; letter-spacing: 1.5px; color: var(--text); background: var(--night); border-radius: 999px; padding: 4px 14px; box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.2), 0 0 0 2.5px color-mix(in srgb, var(--sc) 70%, transparent); }
+#banner.special .ic { position: relative; z-index: 1; height: calc(var(--cell) * 1.2); margin: 0 auto -12px; }
+#banner.special .ic img { filter: drop-shadow(0 0 10px var(--sc)) drop-shadow(0 4px 8px rgb(var(--night-rgb) / 0.8)); }
+
+/* fix round 3 (Oz 2026-12-03) */
+/* 1. the last typed words (judge 57 fix 3): WILD REEL, the trigger / retrigger / upgrade lines, ENCORE, BLACK CARD and the FEATURES names get the
+   fix round 2 neon-sign treatment: the neon face with a tube stroke and glow, on a solid dark carved plate, so nothing washes out over the board.
+   #banner.neon takes the venue's accent by default; nc-* pick a colour (the mode, the venue moved to, the VIP PASS gold). */
+#banner.neon { --sc: var(--accent); background: none; padding: 0; }
+#banner.neon.nc-gold { --sc: var(--gold); } #banner.neon.nc-mag { --sc: var(--mag); } #banner.neon.nc-cyan { --sc: var(--cyan); }
+#banner.neon.nc-pink { --sc: var(--pink); } #banner.neon.nc-blue { --sc: var(--blue); } #banner.neon.nc-yellow { --sc: var(--yellow); }
+#banner.neon .t, #banner.neon .s { position: relative; }
+#banner.neon .t { display: block; width: fit-content; margin: 0 auto; font-family: var(--neon, var(--display)); font-size: clamp(26px, calc(var(--cell) * 0.62), 76px); letter-spacing: 4px; line-height: 1; padding: 0.28em 0.6em 0.24em; border-radius: 18px;
+  color: color-mix(in srgb, var(--sc) 30%, var(--text)); -webkit-text-stroke: max(1.5px, calc(var(--cell) * 0.018)) var(--sc); paint-order: stroke fill;
+  text-shadow: 0 0 2px var(--sc), 0 0 8px var(--sc), 0 0 22px var(--sc), 0 0 44px color-mix(in srgb, var(--sc) 60%, transparent);
+  background: linear-gradient(180deg, rgb(var(--stone-rgb) / 0.96), rgb(var(--night-rgb) / 0.97) 55%, rgb(var(--ink-rgb) / 0.98));
+  box-shadow: 0 0 0 1.5px rgb(var(--text-rgb) / 0.22), 0 0 0 4px var(--night), 0 0 0 5.5px var(--sc), 0 0 20px color-mix(in srgb, var(--sc) 70%, transparent), 0 10px 26px rgb(var(--night-rgb) / 0.85), inset 0 1px 0 rgb(var(--text-rgb) / 0.2); }
+#banner.neon .s { display: block; width: fit-content; max-width: 92vw; white-space: normal; margin: 8px auto 0; font-family: var(--display); font-weight: 400; letter-spacing: 1.5px; color: var(--text); background: var(--night); border-radius: 999px; padding: 4px 14px; box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.2), 0 0 0 2.5px color-mix(in srgb, var(--sc) 70%, transparent); }
+#banner.neon .ic { position: relative; z-index: 1; height: calc(var(--cell) * 1.2); margin: 0 auto -12px; }
+#banner.neon .ic img { filter: drop-shadow(0 0 10px var(--sc)) drop-shadow(0 4px 8px rgb(var(--night-rgb) / 0.8)); }
+#banner.neon.black .t { color: color-mix(in srgb, var(--gold) 45%, var(--text)); }
+/* the small WILD REEL tag on top of a wild reel: neon tube letters on a dark pill, never a washed web-font line */
+.wreelTag { width: auto; margin-left: calc(var(--cell) * 0.5); transform: translateX(-50%); top: 3px; padding: 1px 7px 0; border-radius: 999px; white-space: nowrap;
+  font-family: var(--neon, var(--display)); letter-spacing: 1.5px; font-size: max(10px, calc(var(--cell) * 0.13)); color: var(--cyan-lt); -webkit-text-stroke: 0.6px var(--cyan); paint-order: stroke fill;
+  text-shadow: 0 0 4px var(--cyan), 0 0 10px var(--cyan); background: var(--night); box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.2), 0 0 0 2px rgb(var(--cyan-rgb) / 0.7), 0 0 8px rgb(var(--cyan-rgb) / 0.5); }
+/* fix round 5: the tag never leaves its own reel, so two wild reels side by side never cross tags (phone landscape drew them over each other).
+   game.js fitTag shrinks the font to fit this cap; .two breaks it onto two lines (WILD over REEL) when one line would need less than 9 px */
+.wreelTag { box-sizing: border-box; max-width: calc(var(--cell) - 6px); overflow: hidden; }
+.wreelTag.two { white-space: normal; text-align: center; line-height: 1.05; border-radius: 10px; padding: 2px 5px 1px; letter-spacing: 1px; }
+/* FEATURES: the title and every mode name are neon lettering in that mode's own colour */
+#modeMenu .menubox h2 { font-family: var(--neon, var(--display)); letter-spacing: 5px; color: var(--mag-lt); -webkit-text-stroke: 1.2px var(--mag); paint-order: stroke fill; text-shadow: 0 0 4px var(--mag), 0 0 14px var(--mag), 0 0 30px rgb(var(--mag-rgb) / 0.6); }
+.modeItem { --mc: var(--mag); }
+.modeItem.m-BASE { --mc: var(--teal); } .modeItem.m-HYPE { --mc: var(--yellow); } .modeItem.m-VIP { --mc: var(--mag); } .modeItem.m-GUEST { --mc: var(--gold); }
+.modeItem.m-BEACH { --mc: var(--pink); } .modeItem.m-WAREHOUSE { --mc: var(--blue); } .modeItem.m-VOLTA { --mc: var(--cyan); } .modeItem.m-BLACK { --mc: var(--gold-lt); }
+.modeItem b { font-family: var(--neon, var(--display)); letter-spacing: 2px; font-size: 21px; line-height: 1.1; color: color-mix(in srgb, var(--mc) 32%, var(--text)); -webkit-text-stroke: 0.9px var(--mc); paint-order: stroke fill;
+  text-shadow: 0 0 3px var(--mc), 0 0 10px var(--mc), 0 0 22px color-mix(in srgb, var(--mc) 55%, transparent); }
+
+/* 3. into the bonus (judge 57 fix 6): a full-screen neon light burst in the venue's colour covers the board-to-venue swap, then opens on the intro */
+#wipe { --wc: var(--mag); position: fixed; inset: 0; z-index: 46; pointer-events: none; opacity: 0; display: none; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--wc) 20%, var(--text)) 0%, var(--wc) 16%, color-mix(in srgb, var(--wc) 45%, var(--night)) 42%, var(--night) 78%); }
+#wipe.on { display: block; }
+#wipe i { position: absolute; left: -30%; right: -30%; height: 9vmax; top: 50%; margin-top: -4.5vmax; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--wc) 40%, var(--text)) 50%, transparent); filter: blur(6px); opacity: 0.9; }
+#wipe i:nth-child(1) { transform: rotate(-24deg); } #wipe i:nth-child(2) { transform: rotate(24deg); } #wipe i:nth-child(3) { transform: rotate(90deg); opacity: 0.6; }
+/* judge round 3 fix 6: the drawn venue cover (assets/final/cover-<venue>.webp) fills the screen edge to edge; the venue's neon sign sits in the
+   middle 40% of the square art, so object-fit cover keeps it whole from phone portrait to 1920 wide. The CSS burst stays underneath as the fallback. */
+#wipe .wart { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+#wipe.art .wart { display: block; }
+#wipe.art i { display: none; }
+
+/* 4a. the bonus intro and PARTY'S OVER fill a big desktop instead of sitting as a small block in the middle (judge 57 fix 9) */
+@media (min-width: 1400px) and (min-height: 860px) { #scene .sbody { scale: 1.14; } }
+@media (min-width: 1700px) and (min-height: 1000px) { #scene .sbody { scale: 1.34; } }
+@media (min-width: 2300px) and (min-height: 1300px) { #scene .sbody { scale: 1.7; } }
+
+/* 4b. the board dims on the tease and on the trigger (judge 57 fix 10): the VIP PASSES stay lit above the dim, the tease streaks are above it already */
+#dark.tdim { opacity: 0.55; transition: opacity 0.25s; }
+#dark.tdim.on { opacity: 0.86; }
+.cell.traise { z-index: 6; }
+
+/* fix round 4 (Oz 2026-12-03, judge 60) */
+/* 4. a long neon banner never runs off a phone: fitBanner() in game.js shrinks the title until the plate fits the window (8 px each side);
+   the subtitle pill wraps inside the same width */
+#banner.neon .s, #banner.special .s { max-width: calc(100vw - 24px); white-space: normal; }
+/* 8. phone portrait, no dead bands (judge 60 fix 8): the cabinet sits right on the HUD (WIN directly under it) and the characters take every pixel
+   left above it, standing on the cabinet top. The stage keeps its two areas; the empty rows above and below are gone. */
+@media (max-aspect-ratio: 4/5) {
+  #stage { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "nate host" "mach mach"; padding: 4px 6px 2px; }
+  .char .act > img { max-height: calc(100% - 4px); }
+}
+/* 5. phone portrait bonus intro shows Nate (judge 60 fix 5, s7 line 13): he stands at the top of the intro block, feet on a neon floor line in the
+   venue colour, above the venue name; the block stays inside the screen (sizes.js checks #scene .sbody) */
+@media (max-aspect-ratio: 4/5) {
+  #scene.intro .scn-char { display: block; position: static; order: -1; right: auto; bottom: auto; margin: 0 auto 2px; height: clamp(120px, 26vh, 280px); width: auto; max-width: 70vw; object-fit: contain;
+    padding-bottom: 6px; background: radial-gradient(ellipse 46% 7px at 50% calc(100% - 4px), color-mix(in srgb, var(--accent) 80%, transparent), transparent) no-repeat;
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 45%, transparent)); }
+  #scene.intro .sbody { gap: 4px; }
+}
+/* 7. Wristbands and Shades: a moving part each, the frame (the rest of the art) still (judge 60 fix 7, s7 line 5). Same method as the Vinyl label:
+   the symbol's own art again, cut to the part by a clip-path, moved by transforms only. The base no longer wobbles or rocks as one image.
+   WRISTBANDS: the top (orange) band lifts off the stack, slips a hair on its right end and settles back; the studs keep their sparkles. */
+.p-wristbands .pc { animation: none; }
+.p-wristbands .bandtop { clip-path: polygon(18% 12.5%, 39% 4.4%, 78% 6.8%, 78.5% 29.5%, 64.5% 35.4%, 39% 39.6%, 20% 33.6%, 17.5% 22%); transform-origin: 76% 22%;
+  animation: bandSlip 4.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes bandSlip { 0%, 50%, 100% { transform: translateY(0) rotate(0deg); } 60% { transform: translateY(-2.2%) rotate(-1.6deg); } 70% { transform: translateY(-0.6%) rotate(0.7deg); }
+  78% { transform: translateY(-0.2%) rotate(-0.3deg); } 86% { transform: translateY(0) rotate(0deg); } }
+/* SHADES: the frame stays put; each lens's sunset reflection drifts (its palm slides across the glass, as if the light moved), a glint
+   sweeps across both lenses only, and the three drawn sparkles on the rim twinkle in turn */
+.p-shades .pc { animation: none; }
+.p-shades .lensL { clip-path: ellipse(16.4% 14.6% at 30.3% 48.6%); animation: lensDrift 5.6s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+.p-shades .lensR { clip-path: ellipse(13.4% 14.8% at 77.3% 48.8%); animation: lensDrift 5.6s ease-in-out infinite alternate; animation-delay: calc(var(--d, 0s) - 0.7s); }
+@keyframes lensDrift { from { transform: translate(-1.6%, 0.4%); filter: brightness(1); } to { transform: translate(1.6%, -0.4%); filter: brightness(1.12) saturate(1.1); } }
+.p-shades .mk { display: none; }   /* the old whole-symbol sweep (it crossed the gold frame too) */
+.p-shades .lglint { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.p-shades .lglint.gL { clip-path: ellipse(16.4% 14.6% at 30.3% 48.6%); } .p-shades .lglint.gR { clip-path: ellipse(13.4% 14.8% at 77.3% 48.8%); }
+.p-shades .lglint::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 0; width: 12%; transform: translateX(-200%) skewX(-22deg);
+  background: linear-gradient(90deg, transparent, rgb(var(--text-rgb) / 0.6) 45%, rgb(var(--gold-lt-rgb) / 0.75) 55%, transparent); animation: lensGlint 4.9s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes lensGlint { 0%, 60% { transform: translateX(-200%) skewX(-22deg); } 84%, 100% { transform: translateX(900%) skewX(-22deg); } }
+.p-shades .tw { width: 12%; height: 12%; margin: -6% 0 0 -6%; }
+.p-shades .r1 { animation: twPop 4.6s ease-out infinite; animation-delay: calc(var(--d, 0s) - 0.6s); }
+.p-shades .r2 { animation: twPop 5.3s ease-out infinite; animation-delay: calc(var(--d, 0s) - 2.4s); }
+.p-shades .r3 { animation: twPop 6.1s ease-out infinite; animation-delay: calc(var(--d, 0s) - 4.1s); }
+/* the win moves stay as they were (the whole symbol fans or flips, the parts ride along); the glint races on a win */
+.cell.win .p-shades .lglint::after { animation: lensGlint calc(var(--winT, 0.92s) * 1.2) ease-out both; }
+.cell.win .p-wristbands .bandtop { animation: none; }
+
+/* yokai symbol pass (2026-12-03): judged against the Yokai reference (slot polish bar s3, s4 lines 11 to 19a, s7 lines 4 to 6).
+   1. The win acts now run in the game: a winner the comet swells gets .act (js swell); the old .cell.win acts above were never reached by the v8 win show.
+      No glow box: .act has no ::before. Each act opens on an anticipation beat, the loose part lags the body (follow-through), and it ends at rest.
+   2. Idle never holds a fully still frame: the salt spoon and the top wristband keep a small sway between their bigger beats.
+   3. The WILD is cut into crown, W, I, L, D, swoosh and side sparkles (its own art, clip-paths, edge to edge). Idle: each letter rocks and bobs on its
+      own clock (the end letters most) while the crown stays put; land: the word stays quiet and the crown bounces (js); win: a sweep runs letter by letter.
+   Transforms, opacity and the existing drop-shadow filter only (the win sweep adds a mild brightness: a strong one lights the cut edges of the halo). */
+.wpc .wp { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.wpc .wc-crown { clip-path: inset(0 0 67% 0); transform-origin: 50% 32%; }
+.wpc .wc-sw { clip-path: inset(78% 0 0 0); }
+.wpc .wc-l { clip-path: inset(33% 89% 22% 0); }
+.wpc .wc-r { clip-path: inset(33% 0 22% 92%); }
+.wpc .wl1 { clip-path: inset(33% 59% 22% 11%); transform-origin: 26% 77%; --a: 1; --o: 0s; }
+.wpc .wl2 { clip-path: inset(33% 48% 22% 41%); transform-origin: 46.5% 77%; --a: 0.45; --o: -0.35s; }
+.wpc .wl3 { clip-path: inset(33% 31% 22% 52%); transform-origin: 60.5% 77%; --a: 0.55; --o: -0.8s; }
+.wpc .wl4 { clip-path: inset(33% 8% 22% 69%); transform-origin: 80% 77%; --a: 1; --o: -1.3s; }
+.sym.wild .wpc .wl { animation: wildIdle 5.3s steps(1, end) infinite, wlRock 2.5s ease-in-out infinite alternate; animation-delay: var(--d, 0s), calc(var(--d, 0s) + var(--o)); }
+.sym.wild .wpc .wl.wl2 { animation-duration: 5.3s, 2.9s; } .sym.wild .wpc .wl.wl3 { animation-duration: 5.3s, 2.2s; } .sym.wild .wpc .wl.wl4 { animation-duration: 5.3s, 2.7s; }
+@keyframes wlRock { from { transform: translateY(calc(var(--a) * 1.4%)) rotate(calc(var(--a) * -1.8deg)); } to { transform: translateY(calc(var(--a) * -1.4%)) rotate(calc(var(--a) * 1.8deg)); } }
+.sym.wild .wpc .wc-l, .sym.wild .wpc .wc-r { animation: wildIdle 5.3s steps(1, end) infinite, spkBreath 1.9s ease-in-out infinite alternate; animation-delay: var(--d, 0s), calc(var(--d, 0s) - 0.6s); }
+.sym.wild .wpc .wc-r { animation-duration: 5.3s, 2.3s; }
+@keyframes spkBreath { from { transform: scale(1); } to { transform: scale(1.025); } }
+
+/* idle: no fully still frame (the big beat stays, a small sway fills the rest) */
+.p-salt .spoon { animation-name: ysSpoonIdle; }
+@keyframes ysSpoonIdle { 0%, 100% { transform: rotate(0.6deg); } 25% { transform: rotate(-0.6deg); } 50% { transform: rotate(0.5deg); } 62% { transform: rotate(-3.2deg); } 72% { transform: rotate(0.9deg); } 82% { transform: rotate(-0.5deg); } }
+.p-wristbands .bandtop { animation-name: ysBandIdle; }
+@keyframes ysBandIdle { 0%, 100% { transform: translateY(0.4%) rotate(0.3deg); } 25% { transform: translateY(-0.4%) rotate(-0.3deg); } 50% { transform: translateY(0.3%) rotate(0.2deg); }
+  60% { transform: translateY(-2.2%) rotate(-1.6deg); } 70% { transform: translateY(-0.6%) rotate(0.7deg); } 78% { transform: translateY(-0.2%) rotate(-0.3deg); } 88% { transform: translateY(0.4%) rotate(0.3deg); } }
+
+/* ---------- WIN acts (on .act, set by the swell): anticipation, the big move, the loose part lags, back to rest ---------- */
+.cell.act .sym .pc, .cell.act .sym .pc * { animation-delay: 0s !important; }
+.cell.act .p-model .f-wink { animation: none; opacity: 0; }
+.cell.act .p-model .f-glass { animation: ysGlass var(--winT, 1.1s) linear both; }
+@keyframes ysGlass { 0%, 22% { opacity: 0; } 28%, 100% { opacity: 1; } }
+.cell.act .p-model .pc { animation: ysCheer var(--winT, 1.1s) cubic-bezier(.3,.7,.4,1) both; }
+@keyframes ysCheer { 0% { transform: none; } 14% { transform: translateY(2%) scale(0.97, 1.02); } 34% { transform: translateY(-6%) rotate(-3deg) scale(1.06); } 56% { transform: translateY(-1%) rotate(1.5deg) scale(1.02); } 76% { transform: rotate(-0.6deg); } 100% { transform: none; } }
+.cell.act .p-model .t-gl { width: 24%; height: 24%; margin: -12% 0 0 -12%; animation: twWin calc(var(--winT, 1.1s) * 0.7) ease-out both; animation-delay: calc(var(--winT, 1.1s) * 0.3) !important; }
+.cell.act .p-model .t-sg { animation: none; }
+.cell.act .p-salt .pc { animation: ysPile var(--winT, 1.1s) ease-out both; }
+@keyframes ysPile { 0% { transform: none; } 14% { transform: scale(1.03, 0.94); } 30% { transform: translateY(-3%) scale(0.95, 1.08); } 50% { transform: scale(1.04, 0.96); } 70% { transform: scale(0.99, 1.01); } 100% { transform: none; } }
+.cell.act .p-salt .spoon { animation: ysSpoon var(--winT, 1.1s) ease-out both; animation-delay: calc(var(--winT, 1.1s) * 0.12) !important; }
+@keyframes ysSpoon { 0% { transform: none; } 30% { transform: rotate(-14deg) translateY(-6%); } 52% { transform: rotate(5deg); } 72% { transform: rotate(-2deg); } 88% { transform: rotate(0.5deg); } 100% { transform: none; } }
+.cell.act .p-salt .gl { animation: puff var(--winT, 1.1s) cubic-bezier(.2,.7,.4,1) both; animation-delay: calc(var(--winT, 1.1s) * 0.2 + var(--gd)) !important; }
+.cell.act .p-salt .tw { animation: twWin var(--winT, 1.1s) ease-out both; }
+.cell.act .p-wristbands .pc { animation: ysFan var(--winT, 1.1s) cubic-bezier(.3,1.2,.5,1) both; }
+@keyframes ysFan { 0% { transform: none; } 14% { transform: scaleY(0.94) skewX(2deg); } 34% { transform: skewX(-14deg) scaleY(1.06); } 54% { transform: skewX(9deg) scaleY(1.02); } 74% { transform: skewX(-3deg); } 100% { transform: none; } }
+.cell.act .p-wristbands .bandtop { animation: ysTop var(--winT, 1.1s) ease-out both; animation-delay: calc(var(--winT, 1.1s) * 0.1) !important; }
+@keyframes ysTop { 0% { transform: none; } 30% { transform: translateY(-10%) rotate(-6deg); } 55% { transform: translateY(2%) rotate(2deg); } 75% { transform: translateY(-1%) rotate(-0.8deg); } 100% { transform: none; } }
+.cell.act .p-wristbands .tw { animation: twWin var(--winT, 1.1s) ease-out both; }
+.cell.act .p-wristbands .s3 { animation-delay: 80ms !important; } .cell.act .p-wristbands .s4 { animation-delay: 140ms !important; } .cell.act .p-wristbands .s5 { animation-delay: 200ms !important; }
+.cell.act .p-vinyl .lab { animation: labSpin calc(var(--winT, 1.1s) / 2.5) linear infinite; }
+.cell.act .p-vinyl .wedge { animation: labSpin calc(var(--winT, 1.1s) / 3) linear infinite; }
+.cell.act .p-vinyl .pc { transform-origin: 50% 50%; animation: ysDisc var(--winT, 1.1s) ease-out both; }
+@keyframes ysDisc { 0% { transform: none; } 14% { transform: rotate(4deg) scale(0.97); } 36% { transform: rotate(-10deg) scale(1.08); } 58% { transform: rotate(4deg) scale(1.02); } 78% { transform: rotate(-1.5deg); } 100% { transform: none; } }
+.cell.act .p-shades .pc { transform-origin: 50% 20%; animation: ysFlip var(--winT, 1.1s) cubic-bezier(.3,1.2,.5,1) both; }
+@keyframes ysFlip { 0% { transform: perspective(240px) rotateX(0deg); } 14% { transform: perspective(240px) rotateX(14deg) translateY(-3%); } 38% { transform: perspective(240px) rotateX(-55deg) translateY(10%) scale(1.05); }
+  60% { transform: perspective(240px) rotateX(10deg) translateY(3%) scale(1.08); } 80% { transform: perspective(240px) rotateX(-3deg) scale(1.02); } 100% { transform: perspective(240px) rotateX(0deg); } }
+.cell.act .p-shades .lensL, .cell.act .p-shades .lensR { animation: ysLens var(--winT, 1.1s) ease-out both; animation-delay: calc(var(--winT, 1.1s) * 0.18) !important; }
+.cell.act .p-shades .lensR { animation-delay: calc(var(--winT, 1.1s) * 0.26) !important; }
+@keyframes ysLens { 0% { transform: none; } 35% { transform: translate(-4%, 4%); filter: brightness(1.3); } 65% { transform: translate(2%, -1%); filter: brightness(1.1); } 100% { transform: none; filter: brightness(1); } }
+.cell.act .p-shades .lglint::after { animation: lensGlint calc(var(--winT, 1.1s) * 1.2) ease-out both; animation-delay: 0s; }
+/* the wild: a bright sweep runs W, I, L, D left to right (about 0.7 s) while each letter jumps; the crown bounces after the word */
+.cell.act .sym.wild .wpc .wl { animation: wlSweep var(--winT, 1.1s) cubic-bezier(.3,.7,.4,1) both; }
+.cell.act .sym.wild .wpc .wl.wl2 { animation-delay: 0.14s !important; } .cell.act .sym.wild .wpc .wl.wl3 { animation-delay: 0.28s !important; } .cell.act .sym.wild .wpc .wl.wl4 { animation-delay: 0.42s !important; }
+@keyframes wlSweep { 0% { transform: none; filter: drop-shadow(0 3px 4px rgb(var(--night-rgb) / 0.6)); } 14% { transform: translateY(2%) scale(0.97); }
+  36% { transform: translateY(-4%) scale(1.06) rotate(calc(var(--a) * -2.5deg)); filter: brightness(1.3) drop-shadow(0 3px 4px rgb(var(--night-rgb) / 0.6)); }
+  60% { transform: translateY(1%) scale(0.98); filter: brightness(1.1) drop-shadow(0 3px 4px rgb(var(--night-rgb) / 0.6)); } 80% { transform: translateY(-0.6%); } 100% { transform: none; filter: drop-shadow(0 3px 4px rgb(var(--night-rgb) / 0.6)); } }
+.cell.act .sym.wild .wpc .wc-crown { animation: ysCrown var(--winT, 1.1s) ease-out both; animation-delay: 0.5s !important; }
+@keyframes ysCrown { 0% { transform: none; } 30% { transform: translateY(-9%) rotate(-6deg) scale(1.06); } 55% { transform: translateY(2%) rotate(3deg); } 78% { transform: translateY(-1%) rotate(-1deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sym.wild .wpc .wp, .cell.act .sym .pc, .cell.act .sym .pc * { animation: none !important; } }

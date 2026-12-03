@@ -1,35 +1,31 @@
-nate.png
-size: 1024, 2048
+nate.webp
+size: 1024, 1024
 filter: Linear, Linear
 arm_l
-bounds: 636, 2, 112, 443
-fore_r
-bounds: 661, 592, 171, 206
-fore_r_fist
-bounds: 834, 592, 159, 195
-fore_r_point
-bounds: 2, 592, 294, 292
+bounds: 643, 2, 112, 443
+arm_r
+bounds: 757, 2, 144, 299
+hand_r_point
+bounds: 104, 841, 133, 113
+hand_r_rest
+bounds: 2, 841, 100, 126
 head
-bounds: 2, 886, 133, 191
+bounds: 395, 592, 133, 191
 head_blink
-bounds: 137, 886, 133, 190
+bounds: 530, 592, 133, 190
 head_grin
-bounds: 272, 886, 133, 190
+bounds: 665, 592, 133, 190
 head_shades
-bounds: 407, 886, 131, 188
+bounds: 800, 592, 131, 188
 leg_l
 bounds: 192, 2, 182, 553
 leg_r
 bounds: 2, 2, 188, 588
 pelvis
-bounds: 298, 592, 242, 247
+bounds: 2, 592, 242, 247
 sleeve_l
-bounds: 776, 886, 61, 167
+bounds: 933, 592, 61, 167
 sleeve_r
-bounds: 540, 886, 121, 188
+bounds: 246, 592, 147, 201
 torso
-bounds: 376, 2, 258, 453
-upper_r
-bounds: 542, 592, 117, 235
-upper_r_short
-bounds: 663, 886, 111, 185
+bounds: 376, 2, 265, 453

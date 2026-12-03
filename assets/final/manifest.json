@@ -6,9 +6,17 @@
     "bg-volta.webp",
     "bg-warehouse.webp",
     "bg-yacht.webp",
+    "cover-beach.webp",
+    "cover-volta.webp",
+    "cover-warehouse.webp",
+    "cover-yacht.webp",
+    "env-body.webp",
+    "env-closed.webp",
+    "env-flap.webp",
     "hostess.webp",
     "logo.webp",
     "nate.webp",
+    "splash-bouncer.webp",
     "sym-10.webp",
     "sym-a.webp",
     "sym-band.webp",
@@ -45,5 +53,5 @@
     "title-strobe.webp",
     "title-wristbands.webp"
   ],
-  "at": "2026-12-03T01:07:38.132Z"
+  "at": "2026-12-03T13:10:03.156Z"
 }

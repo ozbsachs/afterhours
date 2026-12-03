@@ -1,3 +1,12 @@
+// AFTERHOURS engine v3 (2026-12-02, math v3, Oz delegated the Salt Shaker call). A copy of afterhours-engine-v2.js with ONE change, the
+// Salt Shaker pick, behind two new set keys, so a math file without them plays round for round as on the v2 engine
+// (engine-v3-identity.js, logs/engine-v3-identity.log):
+//  - saltK (default 0) and saltMin (default 1): the symbol is picked with weight saltW[s] * count(s)^saltK among the symbols with at
+//    least saltMin copies on the board (count = copies on non-fixed cells, the cells that turn wild). If no symbol with saltW > 0 has
+//    saltMin copies, the most common such symbol is taken (ties: weighted by saltW). Defaults = the v2 pick exactly.
+//  - Game.saltStat (null by default; stats only, never draws): when set to { cells: Float64Array(25), prem, low, n }, every salt counts.
+// Record format unchanged: { special: 'saltShaker', symbol, name, cells }.
+// v2 header follows.
 // AFTERHOURS engine v2 (2026-12-01, math v2, Oz: "Yes, run v2"). A copy of afterhours-engine.js (v0/v1) with ONE new rule, behind
 // its own key, so a math file without the key plays round for round as on the v1 engine (proved in logs/engine-v2-identity.log):
 //  - floorX (v2, set key; used by VIP SPIN and BLACK CARD): a single-spin round that would pay under floorX x bet is replayed from
@@ -89,7 +98,7 @@ function prepSet(s, name) {
     kOn: k.slice(1).some(x => x > 0), kcdf: cdfOf(k), kRaw: k, qt: s.qt || 0, qe: s.qe || 0, encore: !!s.encore,
     sp, force: s.force ? cdfOf(s.force) : null, forceAll: s.forceAll || [],
     glowN: cdfOf(s.glowN || [0, 0, 0, 1]), glowW: cdfOf(s.glowW || [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
-    saltW: Float64Array.from(s.saltW || [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]), gold: s.gold || 0,
+    saltW: Float64Array.from(s.saltW || [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]), saltK: s.saltK || 0, saltMin: s.saltMin || 1, gold: s.gold || 0,
     neonN: cdfOf(s.neonN || [0, 1]), neonM: cdfOf(s.neonM || Z12()), neonG: s.neonG ? cdfOf(s.neonG) : null,
     dropAt: s.dropAt || 4, dropW: cdfOf(s.dropW || Z12()),
     bass: venue === 2 || venue === 4, strobe: venue === 3 || venue === 4, bands: venue === 1, bassStart: s.bassStart || 1,
@@ -123,7 +132,7 @@ class Game {
     this.bassLive = false; this.bassIdx = 0;
     this.maxSum = 0;      // largest Neon multiplier sum on a paying way (report)
     this.st = { pay: 0, pre: 0, extra: 0, enc: 0, step: 0, dv: 1, phase: 0, band: 0, mask: 0, black: false, nsc: 0, encore: 0, steps: null, rec: false, drops: 0 };
-    this.recOn = false;
+    this.recOn = false; this.saltStat = null;
   }
   // ---- board fill ----
   fill(S) {
@@ -230,14 +239,18 @@ class Game {
         const cells = rs ? [] : null;
         for (let q = 0; q < n; q++) { const i = fr[q]; sym[i] = s; wm[i] = 0; if (cells) cells.push([(i / H) | 0, i % H]); }
         if (rs) rs.push({ special: 'glowstick', cells, reveal: s, name: NAMES[s] });
-      } else if (j === 2) {   // Salt Shaker: every copy of one pay symbol on the board turns wild (weighted pick among the symbols showing)
-        let tot = 0; const seen = new Float64Array(NP);
-        for (let i = 0; i < C; i++) if (!fx[i] && sym[i] < NP) seen[sym[i]] = S.saltW[sym[i]];
+      } else if (j === 2) {   // Salt Shaker: every copy of one pay symbol on the board turns wild (v3: pick weighted by copies, saltK / saltMin)
+        let tot = 0; const seen = new Float64Array(NP), cnt = this.saltCnt || (this.saltCnt = new Int32Array(NP));
+        cnt.fill(0); for (let i = 0; i < C; i++) if (!fx[i] && sym[i] < NP) cnt[sym[i]]++;
+        let top = 0; for (let s = 0; s < NP; s++) if (S.saltW[s] > 0 && cnt[s] > top) top = cnt[s];
+        const need = top >= S.saltMin ? S.saltMin : top;   // nobody has saltMin copies: the most common symbol(s) only
+        for (let s = 0; s < NP; s++) if (cnt[s] > 0 && cnt[s] >= need && (need === S.saltMin || cnt[s] === top)) seen[s] = S.saltW[s] * (S.saltK ? Math.pow(cnt[s], S.saltK) : 1);
         for (let s = 0; s < NP; s++) tot += seen[s];
         let s = -1;
         if (tot > 0) { let u = rng() * tot; for (s = 0; s < NP - 1; s++) { u -= seen[s]; if (u < 0) break; } while (seen[s] === 0) s--; }
         const cells = rs ? [] : null;
         if (s >= 0) for (let i = 0; i < C; i++) if (!fx[i] && sym[i] === s) { sym[i] = WILD; wm[i] = 1; if (cells) cells.push([(i / H) | 0, i % H]); }
+        if (this.saltStat) { const z = this.saltStat; z.n++; z.cells[s >= 0 ? cnt[s] : 0]++; if (s >= 0 && s < 5) z.prem++; else if (s >= 5) z.low++; let mx = 0; for (let q = 0; q < NP; q++) if (cnt[q] > mx) mx = cnt[q]; if (s >= 0 && cnt[s] === mx) z.top++; }
         if (rs) rs.push({ special: 'saltShaker', symbol: s, name: s >= 0 ? NAMES[s] : null, cells });
       } else if (j === 3) {   // Laser: one row turns wild (scatters stay)
         const row = (rng() * H) | 0;

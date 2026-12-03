@@ -22,6 +22,10 @@
     'logo': null,
     'tier-big': null, 'tier-mega': null, 'tier-epic': null, 'tier-legendary': null, 'tier-max': null, 'tier-drop': null,
     'title-wristbands': null, 'title-bassdrop': null, 'title-strobe': null, 'title-afterparty': null, 'title-guestlist': null, 'title-partysover': null,
+    // fix round 2: the Guest List envelope (closed, and cut into flap + body for the tear) and the splash card's bouncer still
+    'env-closed': null, 'env-flap': null, 'env-body': null, 'splash-bouncer': null,
+    // judge round 3 fix 6: the full-screen cover into each bonus venue (null: the CSS burst in the venue colour)
+    'cover-beach': null, 'cover-warehouse': null, 'cover-volta': null, 'cover-yacht': null,
     // characters
     'nate': 'assets/nate.png', 'hostess': 'assets/hostess.png',
     // display font (woff2, woff, ttf or otf)

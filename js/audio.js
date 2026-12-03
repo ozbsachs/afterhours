@@ -14,7 +14,9 @@
 // so a missing file never 404s in the console. Cue names: audio/CUES.md.
 'use strict';
 (() => {
-  const MASTER_VOL = 0.7, SFX_GAIN = 0.6, MUSIC_GAIN = 0.9, XF = 0.9;
+  // sound pass 2026-12-03: the beds were re-levelled 4 to 6 dB down to -15 LUFS, so master 0.7 -> 0.85 and the sfx bus 0.6 -> 0.7 (the DROP impact now
+  // sits level with the open bed instead of 7 dB under it; stings sit over a 14 dB music duck)
+  const MASTER_VOL = 0.85, SFX_GAIN = 0.7, MUSIC_GAIN = 0.9, XF = 0.9;
   const KEY = 'afterhours.sound';
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -38,8 +40,10 @@
     'drop-impact', 'sub-boom', 'crowd-cheer', 'crowd-ohhh', 'air-horn', 'champagne-pop', 'glass-clink', 'neon-buzz-on', 'laser-zap',
     'bouncer-thump', 'salt-shaker-rattle', 'glowstick-crack', 'black-card-slap', 'vault-open', 'encore-hum', 'record-scratch',
     'vip-pass-chime', 'envelope-tear', 'wristband-snap', 'bass-level-up', 'strobe-click', 'yacht-horn', 'count-tick', 'count-end-slam',
-    'sting-big', 'sting-mega', 'sting-epic', 'sting-legendary',
-    'mc-drop', 'mc-lets-go', 'mc-afterhours', 'mc-big-win', 'mc-welcome-yacht', 'anticipation-riser', 'heartbeat'];
+    'sting-big', 'sting-mega', 'sting-epic', 'sting-legendary', 'logo-sting', 'trigger-sting',
+    'mc-drop', 'mc-lets-go', 'mc-afterhours', 'mc-big-win', 'mc-welcome-yacht', 'anticipation-riser', 'heartbeat', 'line-draw', 'win-pop'];
+  // cues that play an existing file re-pitched instead of their own file (no new audio): cue -> [file, play options]
+  const ALIAS = { 'line-draw': ['laser-zap', { rate: 1.7, vol: 0.32, vary: true }], 'win-pop': ['champagne-pop', { rate: 1.35, vol: 0.45, vary: true }] };
   const DROP_SHOUTS = ['mc-drop', 'mc-lets-go', 'mc-afterhours'];
 
   const A = {
@@ -48,7 +52,7 @@
     src: {}, buf: {}, busy: {}, q: [], run: 0, have: new Set(),
     tracks: [], cur: null, want: 'rooftop', timer: null,
     dropState: { step: 0, live: false }, hatStop: null, shoutI: 0,
-    log: [], fallbacks: {}, errors: [], VENUES, SFX,
+    log: [], plays: [], fallbacks: {}, errors: [], VENUES, SFX,
   };
   window.AHAudio = A; window.__ahAudio = A;
   const now = () => Math.round(performance.now());
@@ -58,15 +62,20 @@
   function loadFiles(base = 'audio/') {
     fetch(base + 'manifest.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => {
       const music = (j && j.music) || [], sfx = (j && j.sfx) || [];
-      // base track first, short sounds next, bonus tracks last
+      // Olly 2026-12-03: the sound no longer races the art for the first screen (on a phone line the 6 MB of tracks took the bandwidth
+      // the symbols needed). The logo sting (splash CONTINUE) loads at once; the base track and the short sounds start when the game is
+      // ready to spin; the bonus tracks follow one at a time (each venue plays its synth stand-in until its file is in, as before).
       const order = [...music.filter(n => n === 'rooftop').map(n => 'music/' + n), ...sfx.map(n => 'sfx/' + n), ...music.filter(n => n !== 'rooftop').map(n => 'music/' + n)];
-      for (const n of order) {
-        A.have.add(n);
-        fetch(base + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(ab => { if (ab) { A.src[n] = ab; if (A.ctx) decode(n); } }).catch(() => {});
-      }
+      for (const n of order) A.have.add(n);
+      const get = n => fetch(base + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(ab => { if (ab) { A.src[n] = ab; if (A.ctx) decode(n); } }).catch(() => {});
+      const early = order.filter(n => n === 'sfx/logo-sting'), now = order.filter(n => !early.includes(n) && (n === 'music/rooftop' || n.startsWith('sfx/'))), later = order.filter(n => !early.includes(n) && !now.includes(n));
+      early.forEach(get);
+      const t0 = performance.now();
+      const whenReady = () => (window.AH && window.AH.ready) || performance.now() - t0 > 20000 ? Promise.resolve() : new Promise(r => setTimeout(r, 150)).then(whenReady);
+      whenReady().then(() => Promise.all(now.map(get))).then(() => later.reduce((p, n) => p.then(() => get(n)), Promise.resolve()));
     });
   }
-  function decode(n) { if (A.buf[n] || A.busy[n] || !A.src[n]) return; if (!A.q.includes(n)) { if (n === 'music/rooftop') A.q.unshift(n); else A.q.push(n); } pump(); }
+  function decode(n) { if (A.buf[n] || A.busy[n] || !A.src[n]) return; if (!A.q.includes(n)) { if (n === 'music/rooftop' || n === 'sfx/logo-sting') A.q.unshift(n); else A.q.push(n); } pump(); }
   function pump() {
     while (A.run < 2 && A.q.length) {
       const n = A.q.shift(); if (A.buf[n] || A.busy[n]) continue;
@@ -88,7 +97,8 @@
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.connect(c.destination);
       A.master = c.createGain(); A.master.gain.value = A.soundOn ? MASTER_VOL : 0; A.master.connect(comp);
       A.sfxBus = c.createGain(); A.sfxBus.gain.value = SFX_GAIN; A.sfxBus.connect(A.master);
-      A.musicGain = c.createGain(); A.musicGain.gain.value = MUSIC_GAIN; A.musicGain.connect(A.master);
+      A.hush = c.createGain(); A.hush.gain.value = 1; A.hush.connect(A.master);   // turbo hush on the bed (speedSync), apart from the duck / drop moves
+      A.musicGain = c.createGain(); A.musicGain.gain.value = MUSIC_GAIN; A.musicGain.connect(A.hush);
       A.musicFilter = c.createBiquadFilter(); A.musicFilter.type = 'lowpass'; A.musicFilter.Q.value = 0.9; A.musicFilter.frequency.value = FILTER.idle;
       A.musicFilter.connect(A.musicGain);
       const len = c.sampleRate | 0, nb = A.noise = c.createBuffer(1, len, c.sampleRate), d = nb.getChannelData(0);
@@ -109,18 +119,51 @@
   function setSound(on) { A.soundOn = !!on; store.set(KEY, on ? '1' : '0'); ramp(A.master && A.master.gain, A.soundOn ? MASTER_VOL : 0, 0.15); musicSync(); note('sound', A.soundOn); }
   const ok = () => !!(A.ctx && A.ctx.state === 'running' && A.soundOn);
 
+  // ---------- speed (sound pass 2026-12-03): turbo and super turbo hush and shorten the sound ----------
+  // read from the game's own state (no game.js hook): 0 normal, 1 turbo, 2 super turbo
+  const spd = () => { try { return (window.AH && window.AH.S && window.AH.S.speed) | 0; } catch (e) { return 0; } };
+  const SPD = [   // bus levels, how long a non-headline cue may ring, how long a headline (sting / impact) may ring, tick spacing, same-file guard
+    { sfx: 1, music: 1, cap: 99, headCap: 99, tick: 60, dedupe: 40 },
+    { sfx: 0.84, music: 0.71, cap: 1.6, headCap: 4, tick: 110, dedupe: 90 },     // turbo: sfx -1.5 dB, bed -3 dB
+    { sfx: 0.71, music: 0.56, cap: 0.9, headCap: 2.5, tick: 160, dedupe: 140 },  // super turbo: sfx -3 dB, bed -5 dB
+  ];
+  let spdNow = -1;
+  function speedSync() {   // ramp the buses when the speed button changes
+    const k = spd(); if (k === spdNow || !A.ctx) return; spdNow = k; note('speed', k);
+    ramp(A.sfxBus && A.sfxBus.gain, SFX_GAIN * SPD[k].sfx, 0.2); ramp(A.hush && A.hush.gain, SPD[k].music, 0.3);
+  }
+  // choke groups: one sound per group at a time, the new one fades the old one out (no tier sting over the last sting, no MC over the MC,
+  // no crowd over the crowd). The DROP impact is in the headline group, so a tier sting takes the room from its long tail.
+  const GROUP = n => /^sting-|^drop-impact$|-sting$/.test(n) ? 'head' : /^mc-/.test(n) ? 'mc' : /^crowd-/.test(n) ? 'crowd' : /^(air-horn|yacht-horn)$/.test(n) ? 'horn' : n === 'sub-boom' ? 'sub' : null;
+  const HEAD = n => GROUP(n) === 'head' || GROUP(n) === 'mc';
+  const live = {}, lastAt = {};
+  function stopSoon(h, sec) { if (!h || !A.ctx) return; try { const e = A.ctx.currentTime; h.g.gain.cancelScheduledValues(e); h.g.gain.setValueAtTime(h.g.gain.value, e); h.g.gain.linearRampToValueAtTime(0, e + sec); h.s.stop(e + sec + 0.02); } catch (er) {} }
+
   // ---------- playing a file (false when the file is not in: the caller plays the synth) ----------
-  function play(n, { rate = 1, vol = 1, at = 0, vary = false } = {}) {
+  function play(n, { rate = 1, vol = 1, at = 0, vary = false, cue = n } = {}) {
     if (!ok()) return true;
     const b = A.buf['sfx/' + n]; if (!b) { A.fallbacks[n] = (A.fallbacks[n] || 0) + 1; return false; }
+    const k = spd(), P = SPD[k], t = performance.now();
+    // the same file twice inside the guard window is one sound (5 reels stopping 30 ms apart on turbo, two comets starting together)
+    const dk = cue === 'reel-stop-last' ? 'reel-stop-last' : n, win = cue === 'reel-stop' && k === 2 ? 400 : P.dedupe;
+    if (lastAt[dk] && t - lastAt[dk] < win) return true;
+    lastAt[dk] = t;
     if (vary) { rate *= 1 + (Math.random() - 0.5) * 0.06; vol *= 0.85 + Math.random() * 0.15; }
     const c = A.ctx, s = c.createBufferSource(), g = c.createGain();
     s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(A.sfxBus); s.start(c.currentTime + at);
-    s.onended = () => { try { s.disconnect(); g.disconnect(); } catch (e) {} };
-    return { s, g };
+    const h = { s, g }, grp = GROUP(cue);
+    if (grp) { if (live[grp] && live[grp].s !== s) stopSoon(live[grp], live[grp].cue === 'drop-impact' ? 0.25 : 0.12); h.cue = cue; live[grp] = h; }
+    // turbo: long cues are cut short with a fade (a headline gets more room than a texture)
+    let dur = b.duration / rate; const cap = HEAD(cue) ? P.headCap : P.cap;
+    if (dur > cap) { const e = c.currentTime + at + cap; g.gain.setValueAtTime(vol, e - 0.15); g.gain.linearRampToValueAtTime(0, e); s.stop(e + 0.02); dur = cap; }
+    const pl = { n: cue, t0: now() + Math.round(at * 1000), dur: Math.round(dur * 1000), vol: +vol.toFixed(3), rate: +rate.toFixed(3), spd: k };
+    A.plays.push(pl); if (A.plays.length > 2000) A.plays.shift();   // debug: every file start and planned stop (overlap checks read it)
+    s.onended = () => { pl.t1 = now(); if (grp && live[grp] === h) live[grp] = null; try { s.disconnect(); g.disconnect(); } catch (e) {} };
+    return h;
   }
   // one cue: logged always, file if in, synth otherwise
-  function fx(n, arg, opts) { note(n, arg); if (!ok()) return; if (!play(n, opts || {}) && SYN[n]) SYN[n](arg); }
+  function fx(n, arg, opts) { note(n, arg); if (!ok()) return; speedSync(); const al = ALIAS[n], o = Object.assign({}, al ? al[1] : {}, opts || {}, { cue: n });
+    if (!play(al ? al[0] : n, o) && SYN[n]) SYN[n](arg); }
 
   // ---------- synth building blocks ----------
   function tone(f, dur, { type = 'sine', vol = 0.2, at = 0, to = null, attack = 0.005, dest = null, t0 = null } = {}) {
@@ -156,6 +199,8 @@
     'glass-clink': () => { tone(2600, 0.5, { type: 'sine', vol: 0.1 }); tone(3900, 0.4, { type: 'sine', vol: 0.05 }); },
     'neon-buzz-on': m => { const k = 1 + Math.min(1, (m || 1) / 100); noise(0.25, { vol: 0.08, f: 120 * k, q: 8 }); tone(110 * k, 0.3, { type: 'sawtooth', vol: 0.05 }); tone(880 * k, 0.25, { type: 'triangle', vol: 0.06, at: 0.08 }); },
     'laser-zap': () => tone(2400, 0.35, { type: 'sawtooth', vol: 0.1, to: 120 }),
+    'line-draw': () => noise(0.4, { vol: 0.1, f: 900, to: 5000, q: 2, attack: 0.08 }),
+    'win-pop': n => { tone(700 * semi(Math.min(12, (n | 0) * 2)), 0.07, { type: 'square', vol: 0.08, to: 260 }); noise(0.18, { vol: 0.08, type: 'highpass', f: 4000 }); },
     'bouncer-thump': () => { tone(70, 0.25, { vol: 0.6, to: 40 }); noise(0.08, { vol: 0.15, f: 800 }); tone(1800, 0.08, { type: 'square', vol: 0.04, at: 0.1 }); },
     'salt-shaker-rattle': () => { for (let i = 0; i < 8; i++) noise(0.03, { vol: 0.08, at: i * 0.045, type: 'highpass', f: 6000 }); },
     'glowstick-crack': () => { noise(0.05, { vol: 0.25, f: 3000, q: 2 }); tone(1200, 0.5, { type: 'sine', vol: 0.06, to: 2400, at: 0.05 }); },
@@ -171,6 +216,7 @@
     'yacht-horn': () => { tone(98, 1.2, { type: 'sawtooth', vol: 0.12, attack: 0.08 }); tone(147, 1.2, { type: 'sawtooth', vol: 0.06, attack: 0.08 }); },
     'count-tick': p => tone(1400 * (1 + Math.min(0.6, (+p || 0) * 0.6)), 0.03, { type: 'square', vol: 0.03 }),
     'count-end-slam': () => { tone(73, 0.6, { vol: 0.6, to: 40 }); noise(0.3, { vol: 0.2, f: 3000 }); },
+    'logo-sting': () => stab(1, 2), 'trigger-sting': () => stab(1, 2),   // fix round 4: the motif (stand-ins only until the files decode)
     'sting-big': () => stab(1, 3), 'sting-mega': () => stab(semi(2), 4), 'sting-epic': () => stab(semi(4), 6), 'sting-legendary': () => stab(semi(7), 8),
     'mc-drop': () => shout(420, 2), 'mc-lets-go': () => shout(460, 2, 0.13), 'mc-afterhours': () => shout(400, 3, 0.15),
     'mc-big-win': () => shout(440, 2, 0.2), 'mc-welcome-yacht': () => shout(380, 4, 0.14),
@@ -204,7 +250,7 @@
   function music(venue) { const v = VENUE_KEY[venue] || venue; if (!VENUES[v] || A.want === v) return; A.want = v; note('music', v); musicSync(); }
   // the synth scheduler: 16th steps a quarter second ahead, into each live synth track (and the hat layer onto the sfx bus)
   function schedule() {
-    if (!ok()) return; const c = A.ctx;
+    if (!ok()) return; const c = A.ctx; speedSync();
     for (const tr of A.tracks) {
       if (!tr.synth) continue;
       const V = VENUES[tr.venue], sx = 60 / V.bpm / 4;
@@ -275,9 +321,14 @@
     A.slamT = setTimeout(() => {
       note('drop-slam', value);
       if (A.ctx) { filterTo(FILTER.full, 0, false); note('filter', FILTER.full); gainTo(1, 0.015); }
-      fx('drop-impact'); fx('sub-boom');
+      // the slam grows with the DROP value: x2-x3 impact + sub + MC + crowd; x4+ adds the air horn; x10+ a deeper sub and a full crowd;
+      // x50+ the champagne pop on top (layers and depth climb, the headline impact stays the same file)
+      const v = +value || 2, L = lvl(v);
+      fx('drop-impact'); fx('sub-boom', null, { rate: Math.max(0.8, 1 - Math.max(0, L - 2) * 0.02) });
       const sh = DROP_SHOUTS[A.shoutI++ % DROP_SHOUTS.length]; fx(sh, 'drop');
-      fx('crowd-cheer', null, { vol: 0.6 });
+      fx('crowd-cheer', null, { vol: v >= 10 ? 0.85 : 0.6 });
+      if (v >= 4) fx('air-horn', null, { vol: v >= 10 ? 0.9 : 0.7 });
+      if (v >= 50) fx('champagne-pop', null, { at: 0.35 });
     }, Math.max(0, gap * 1000));
   }
   // the spin is over: after a drop, ease back behind the filter over 2 bars; a build that never dropped closes faster
@@ -291,18 +342,40 @@
   }
   // a big moment pushes the music down so the stinger owns the room (does not touch the drop chain's filter)
   function duck(sec, lo = 0.25) {
-    if (!A.musicGain || !A.ctx) return; const t = A.ctx.currentTime, g = A.musicGain.gain, L = MUSIC_GAIN;
+    if (!A.musicGain || !A.ctx) return; note('music-duck', { sec, lo }); const t = A.ctx.currentTime, g = A.musicGain.gain, L = MUSIC_GAIN;
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(L * lo, t + 0.08); g.setValueAtTime(L * lo, t + sec); g.linearRampToValueAtTime(L, t + sec + 0.8);
   }
 
   // ---------- composite moments the game calls ----------
   let lastTick = 0;
+  // escalation (sound pass 2026-12-03): the files carry no pitch of their own, so the climb is set here.
+  // tumble-pop and win-pop rise 2 semitones a tumble (12 max): tumble 4+ (the DROP and its multiplier steps) sits an octave up.
+  // count-tick climbs with the count; bass-level-up climbs with the BASS multiplier (x3 .. x250).
+  const lvl = v => Math.max(0, Math.round(2 * Math.log2(Math.max(1, +v || 1))));   // x2 = 2, x5 = 5, x10 = 7, x50 = 11, x250 = 16
   function cue(n, arg, opts) {
-    if (n === 'count-tick') { const t = performance.now(); if (t - lastTick < 60) return; lastTick = t; }
+    const k = spd();
+    if (n === 'count-tick') { const t = performance.now(); if (t - lastTick < SPD[k].tick) return; lastTick = t; opts = Object.assign({ rate: 1 + Math.min(0.6, (+arg || 0) * 0.6), vol: 0.8 }, opts || {}); }
+    else if (n === 'tumble-pop') opts = Object.assign({ rate: semi(Math.min(12, Math.max(0, ((arg | 0) - 1) * 2))) }, opts || {});
+    else if (n === 'win-pop') { if (k === 2) return note(n, arg);   // super turbo: the pop alone, no second layer
+      opts = Object.assign({ rate: 1.35 * semi(Math.min(9, Math.max(0, ((arg | 0) - 1) * 1.5))) }, opts || {}); }
+    else if (n === 'bass-level-up') opts = Object.assign({ rate: semi(Math.min(9, Math.max(0, lvl(arg) - 3))) }, opts || {});
+    else if (n === 'line-draw' && k === 2 && arg === 'next') return note(n, arg);   // super turbo: one zap per win show, not one per comet
     fx(n, arg, opts);
   }
   function scatter(n) { fx('vip-pass-chime', n, { rate: semi(((n | 0) - 1) * 3), vol: 0.9 }); }
-  function trigger(n) { note('trigger', n); fx('air-horn'); fx('crowd-cheer'); fx('mc-lets-go', 'trigger'); duck(2.2, 0.3); }
+  // fix round 4 (judge 60, s7 line 24): ONE motif, heard three times. The four tier stings are cuts of one track and all open on the same hook
+  // (measured: the first 1.5 s of sting-big matches the opening of sting-mega, -epic and -legendary at 0.994 correlation). That hook is now
+  // also the logo sting (splash CONTINUE: logo-sting.mp3, the hook's first 2.25 s) and rides on the bonus trigger (trigger-sting.mp3, its first
+  // 1.25 s, time-fitted to the Rooftop's 124 bpm, same key: both measure C major). So logo, trigger and every big win share one figure.
+  // The splash CONTINUE is usually the first tap, so the audio context (and the decode) starts on that same tap: the logo sting is decoded
+  // first and played as soon as it is ready (up to 1.5 s later); if it is still not ready it is skipped (no synth stand-in for the motif).
+  function logo() {
+    const n = 'sfx/logo-sting', go = () => { if (!A.buf[n]) return false; fx('logo-sting'); duck(2.2, 0.35); return true; };
+    if (go() || !A.have.has(n)) return note('logo-sting', A.buf[n] ? 'play' : 'no file');
+    if (A.ctx && A.src[n] && !A.busy[n]) { A.q = A.q.filter(x => x !== n); A.q.unshift(n); pump(); }
+    const t0 = performance.now(), iv = setInterval(() => { if (go()) clearInterval(iv); else if (performance.now() - t0 > 1500) { clearInterval(iv); note('logo-sting', 'skipped (not decoded)'); } }, 40);
+  }
+  function trigger(n) { note('trigger', n); fx('trigger-sting'); fx('air-horn'); fx('crowd-cheer'); fx('mc-lets-go', 'trigger'); duck(2.2, 0.3); }
   function bonusIntro(venue) {
     note('bonus-intro', venue); music(venue);
     fx('neon-buzz-on'); fx('crowd-cheer');
@@ -313,8 +386,12 @@
   function bonusExit() { note('bonus-exit'); music('Rooftop'); }
   function tier(name) {   // BIG / MEGA / EPIC / LEGENDARY / MAX
     const n = { BIG: 'sting-big', MEGA: 'sting-mega', EPIC: 'sting-epic', LEGENDARY: 'sting-legendary', MAX: 'sting-legendary' }[name] || 'sting-big';
-    note('tier', name); fx(n); fx('mc-big-win', name); fx('crowd-cheer');
-    if (name !== 'BIG') fx('air-horn'); if (name === 'MAX') { fx('champagne-pop'); fx('glass-clink'); }
+    // sound pass 2026-12-03: the sting owns the moment (crowd and MC sit under it, each in its choke group so the next tier replaces the
+    // last instead of stacking); layers climb per tier: BIG 3, MEGA +air horn, EPIC +sub boom, LEGENDARY +champagne, MAX +glass and the
+    // legendary sting pitched up 2 semitones (MAX had the same sting as LEGENDARY)
+    const r = ['BIG', 'MEGA', 'EPIC', 'LEGENDARY', 'MAX'].indexOf(name);
+    note('tier', name); fx(n, null, name === 'MAX' ? { rate: semi(2) } : undefined); fx('mc-big-win', name, { vol: 0.85 }); fx('crowd-cheer', null, { vol: 0.45 + Math.max(0, r) * 0.1 });
+    if (r >= 1) fx('air-horn', null, { vol: 0.75 }); if (r >= 2) fx('sub-boom', null, { rate: 0.9 }); if (r >= 3) fx('champagne-pop', null, { at: 0.3 }); if (r >= 4) fx('glass-clink', null, { at: 0.5 });
     duck({ BIG: 2.4, MEGA: 3, EPIC: 3.6, LEGENDARY: 4.2, MAX: 5 }[name] || 2.4, 0.2);
   }
   // anticipation: 2 VIP PASSES are down and reel k (1, 2, ...) of the remaining ones is spinning slow. Riser climbs per reel, a heartbeat under the last.
@@ -322,6 +399,6 @@
   function teaseEnd(final) { note('tease-end', !!final); }
   function blackCard() { note('black-card'); fx('black-card-slap'); fx('vault-open'); fx('air-horn'); fx('crowd-cheer'); duck(3, 0.2); }
 
-  Object.assign(A, { setSound, cue, scatter, trigger, bonusIntro, retrigger, upgrade, bonusExit, tier, blackCard, spinStart, step, drop, spinEnd, music, duck, bpm, start, tease, teaseEnd });
+  Object.assign(A, { setSound, cue, logo, scatter, trigger, bonusIntro, retrigger, upgrade, bonusExit, tier, blackCard, spinStart, step, drop, spinEnd, music, duck, bpm, start, tease, teaseEnd });
   loadFiles();
 })();

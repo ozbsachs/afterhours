@@ -25,6 +25,7 @@
     "heartbeat",
     "hi-hat-loop",
     "laser-zap",
+    "logo-sting",
     "mc-afterhours",
     "mc-big-win",
     "mc-drop",
@@ -45,11 +46,12 @@
     "sub-boom",
     "sweep-riser",
     "symbol-land",
+    "trigger-sting",
     "tumble-pop",
     "vault-open",
     "vip-pass-chime",
     "wristband-snap",
     "yacht-horn"
   ],
-  "at": "2026-12-03T01:07:38.136Z"
+  "at": "2026-12-03T13:10:03.158Z"
 }

@@ -84,11 +84,27 @@
   <div id="info" role="dialog" aria-label="Paytable and rules"><div class="infobox panel"><div class="infohead"><b>AFTERHOURS &middot; RULES</b><button id="infoClose" class="pbtn" aria-label="Close">CLOSE</button></div><div id="infoBody"></div></div></div>
   <div id="debug" hidden></div>
   <div id="loading">LOADING THE NIGHT...</div>
+  <!-- fix round 2 (Oz 2026-12-03): the splash (lobby checklist row 18). Load bar until the game is ready, then CONTINUE. Art filled in by game.js. -->
+  <div id="splash" role="dialog" aria-label="AFTERHOURS">
+    <div class="spbg"></div>
+    <div class="spbox">
+      <div class="splogo"><span class="txt">AFTERHOURS</span></div>
+      <div class="spcards">
+        <div class="spcard c1"><div class="spart"><img data-sp="tier-drop" alt="DROP!"><em>UP TO x250</em></div><b>THE DROP</b><p>Hit the 4th tumble in a row and the DROP lands a multiplier up to <em>x250</em>.</p></div>
+        <div class="spcard c2"><div class="spart"><img class="vip" data-sp="sym-scatter" alt="VIP PASS"></div><b>VIP PASS</b><p>3, 4 or 5 VIP PASSES take the party to the <em>Beach</em>, the <em>Warehouse</em> or <em>VOLTA</em>. Every venue plays its own bonus.</p></div>
+        <div class="spcard c3"><div class="spart"><img data-sp="splash-bouncer" alt="The Bouncer"></div><b>THE BOUNCER</b><p>He throws the cards off the board. Salt Shaker, Laser, Glowsticks and neon wilds up to <em>x250</em> crash the party too.</p></div>
+      </div>
+      <div class="spmax">MAX WIN <b>69,420x</b></div>
+      <div class="spfoot"><div class="spbar"><i></i><span>LOADING THE NIGHT...</span></div><button class="go" type="button" disabled>CONTINUE</button></div>
+      <label class="spskip"><input type="checkbox"> Don't show again</label>
+    </div>
+  </div>
 </div>
 <script src="config.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
 <script type="module" src="js/rig.js"></script>
+<script type="module" src="js/bouncer.js"></script>
 </body>
 </html>

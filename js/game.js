@@ -15,19 +15,19 @@
     BEACH: ['BEACH', 'Buy WRISTBANDS (3-scatter bonus)'],
     WAREHOUSE: ['WAREHOUSE', 'Buy BASS DROP (4-scatter bonus)'],
     VOLTA: ['VOLTA', 'Buy STROBE (5-scatter bonus)'],
-    BLACK: ['BLACK CARD', 'Neon wild x100+ plus a Salt Shaker, always pays at least 100x bet'],
+    BLACK: ['BLACK CARD', 'Neon wild x100 plus a Salt Shaker, always pays at least 100x bet'],
   };
   const VENUE_INFO = {
     Rooftop: ['ROOFTOP BAR', ''],
     Beach: ['BEACH', 'WRISTBANDS', 'Cash wristbands stick where they land. Nate collects every one at the end of every spin.'],
     Warehouse: ['WAREHOUSE', 'BASS DROP', 'The drop never resets. Every drop moves the Bass up one rung, all bonus long.'],
-    VOLTA: ['VOLTA', 'STROBE', 'Winning cells light up. Light a whole reel and it turns WILD for the rest of the bonus.'],
+    VOLTA: ['VOLTA', 'STROBE', 'Winning cells light up. Light all of reel 2 or 3 and it turns WILD for the rest of the bonus.'],
     Yacht: ['THE YACHT', 'AFTERPARTY', 'Bass Drop and Strobe together, and the Black Card lands more often.'],
   };
   const SPECIAL_INFO = {
     bouncer: ['BOUNCER', 'Throws out every card symbol'],
     glowstick: ['GLOWSTICK', 'All glowsticks reveal as one symbol'],
-    saltShaker: ['SALT SHAKER', 'Every copy of one symbol turns WILD'],
+    saltShaker: ['SALT SHAKER', 'Every copy of one 3+ symbol turns WILD'],
     laser: ['LASER', 'A full row turns WILD'],
     champagneSpray: ['CHAMPAGNE SPRAY', 'Wild block'],
     neonWild: ['NEON WILD', 'Multiplier wild'],
@@ -83,7 +83,7 @@
   const ART = ['model', 'champagne', 'wristbands', 'vinyl', 'shades', 'a', 'k', 'q', 'j', '10'];
   const LBL = ['MODEL', 'SALT', 'BANDS', 'VINYL', 'SHADES', 'A', 'K', 'Q', 'J', '10'];
   // v7: the champagne premium is now the SALT pile (art keeps the file name sym-champagne.png, so the math mapping stays)
-  const NAME_FIX = { 1: 'Salt' };
+  const NAME_FIX = { 1: 'Salt', 2: 'Wristbands', 3: 'Vinyl', 4: 'Shades' };   // fix round 3 (judge 57 fix 11): short display names; the math names stay
   // v7 symbol life (Oz 2026-12-02, Waylanders / Yokai bar): every symbol idles on its own motion, lands by its weight, wins with its own move.
   // Pieces sit in .pc; glints are masked to the symbol's own pixels (--m), so light only ever crosses the object, never the empty cell.
   const CLS = ['model', 'salt', 'wristbands', 'vinyl', 'shades'];
@@ -93,10 +93,15 @@
     model: () => `${ov('sym-model', 'f-wink')}${AS.has('sym-model-glass') ? ov('sym-model-glass', 'f-glass') : ''}${tw(52, 13, 't-sg')}${tw(85.5, 46, 't-gl')}`,
     salt: () => `${AS.has('sym-champagne-spoon') ? ov('sym-champagne-spoon', 'spoon') : ''}${tw(49, 24, 'g1')}${tw(40, 44, 'g2')}${tw(58, 38, 'g3')}${tw(34, 55, 'g4')}${tw(62, 52, 'g5')}${tw(48, 50, 'g6')}`
       + [[-34, -40], [30, -46], [-46, -6], [44, -14], [-12, -54], [16, -30], [0, -62]].map(([x, y], i) => `<i class="gl" style="--gx:${x}%;--gy:${y}%;--gd:${i * 30}ms"></i>`).join(''),
-    wristbands: () => `${tw(59.5, 44, 's1')}${tw(36, 74.6, 's2')}${tw(78, 53, 's3')}${tw(40, 14, 's4')}${tw(66, 88, 's5')}`,
+    // fix round 4 (judge 60 fix 7, s7 line 5): Wristbands and Shades get a moving part like Model, Salt and Vinyl. The part is the symbol's own
+    // art cut by a clip-path (the way the Vinyl label is), so nothing new is drawn: the top band slips on the stack, the lens reflections drift
+    wristbands: () => `${ov('sym-wristbands', 'part bandtop')}${tw(59.5, 44, 's1')}${tw(36, 74.6, 's2')}${tw(78, 53, 's3')}${tw(40, 14, 's4')}${tw(66, 88, 's5')}`,
     vinyl: () => `${ov('sym-vinyl', 'lab')}<i class="mk"><i class="wedge"></i></i>`,
-    shades: () => `<i class="mk"><i class="sweep"></i></i>`,
+    shades: () => `${ov('sym-shades', 'part lensL')}${ov('sym-shades', 'part lensR')}<i class="mk"><i class="sweep"></i></i><i class="lglint gL"></i><i class="lglint gR"></i>${tw(18.6, 36, 'r1')}${tw(88.3, 35.5, 'r2')}${tw(53.7, 61.5, 'r3')}`,
   };
+  // yokai symbol pass (2026-12-03): the WILD is its own art cut into pieces (crown, W, I, L, D, swoosh, side sparkles) by clip-paths in style.css,
+  // tiled edge to edge so at rest it is the whole picture; each letter rocks on its own clock, the crown lags behind the word
+  const wildPieces = () => `<span class="pc wpc">${['wc-crown', 'wc-sw', 'wc-l', 'wc-r', 'wl wl1', 'wl wl2', 'wl wl3', 'wl wl4'].map(c => `<img class="wp ${c}" src="${AS.url('sym-wild')}" alt="${c === 'wc-crown' ? 'WILD' : ''}" draggable="false">`).join('')}</span>`;
   function premium(s) {
     const k = CLS[s], base = k === 'model' && AS.has('sym-model-open') ? 'sym-model-open' : k === 'salt' && AS.has('sym-champagne-base') && AS.has('sym-champagne-spoon') ? 'sym-champagne-base' : 'sym-' + ART[s];
     return `<div class="sym art high high-${ART[s]} p-${k}" style="--m:url(${AS.url('sym-' + ART[s])})"><span class="pc">${img(base, LBL[s])}${PIECES[k]()}</span><b class="lbl dbg">${LBL[s]}</b></div>`;
@@ -113,7 +118,7 @@
     if (s === 'black') return AS.has('sym-blackcard') ? art('sym-blackcard', 'BLACK CARD', 'blackcard img', '<b class="val">69,420x</b>') : '<div class="sym blackcard"><span class="glyph">BLACK<br>CARD</span><b class="lbl">69,420x</b></div>';
     if (s >= 0 && s <= 4) return premium(s);
     if (s >= 5 && s <= 9) return art('sym-' + ART[s], LBL[s], 'low low-' + ART[s], '<i class="mk fl"></i>').replace('<div class="sym art', `<div style="--m:url(${AS.url('sym-' + ART[s])})" class="sym art`);
-    if (s === WILD) { const m = v && v.mult ? `<span class="mult">x${v.mult}</span>` : ''; return art('sym-wild', m ? 'NEON WILD' : 'WILD', 'wild', '<i class="mk fl"></i>' + m).replace('<div class="sym art', `<div style="--m:url(${AS.url('sym-wild')})" class="sym art`); }
+    if (s === WILD) { const m = v && v.mult ? `<span class="mult">x${v.mult}</span>` : ''; return art('sym-wild', m ? 'NEON WILD' : 'WILD', 'wild', '<i class="mk fl"></i>' + m).replace('<div class="sym art', `<div style="--m:url(${AS.url('sym-wild')})" class="sym art`).replace(/<img [^>]*>/, wildPieces); }
     if (s === SCAT) return AS.has('sym-scatter') ? art('sym-scatter', 'VIP PASS', 'scat img') : '<div class="sym scat"><span class="glyph">VIP<br>PASS</span></div>';
     // the cash value is drawn by code over the band art
     if (s === BAND) return AS.has('sym-band') ? art('sym-band', 'CASH BAND', 'band img', `<span class="val">${xb(v.value)}</span>`) : `<div class="sym band"><span class="glyph">CASH BAND</span><span class="val">${xb(v.value)}</span></div>`;
@@ -141,8 +146,8 @@
   }
   // the neon wild buzzes on (tube flicker), and a multiplier badge pops in after it
   function buzzOn(el) {
-    const im = el.querySelector('.sym.wild img'); if (!im) return;
-    im.animate([{ opacity: 0.3, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.12, easing: 'steps(1, end)' }, { opacity: 0.45, offset: 0.2, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.32, easing: 'steps(1, end)' }, { opacity: 0.6, offset: 0.4, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], { duration: T(520), easing: 'linear' });   // per-keyframe steps (a steps() easing on the whole effect held the wild at 10% for all of it: the ghost WILDs)
+    const ims = el.querySelectorAll('.sym.wild img'); if (!ims.length) return;
+    for (const im of ims) im.animate([{ opacity: 0.3, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.12, easing: 'steps(1, end)' }, { opacity: 0.45, offset: 0.2, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.32, easing: 'steps(1, end)' }, { opacity: 0.6, offset: 0.4, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], { duration: T(520), easing: 'linear' });   // per-keyframe steps (a steps() easing on the whole effect held the wild at 10% for all of it: the ghost WILDs)
     const m = el.querySelector('.mult'); if (m) m.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(0)', opacity: 0, offset: 0.35 }, { transform: 'scale(1.7)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: T(560), easing: 'ease-out' });
   }
   // a small burst of particles in the symbol's colour where a winner pops
@@ -177,9 +182,28 @@
     : [{ transform: `translateY(${from}%)`, easing: ease }, { transform: 'translateY(0) scale(1.07, 0.86)', offset: 0.76, easing: 'ease-out' },
     { transform: 'translateY(-5%) scale(0.97, 1.05)', offset: 0.88, easing: 'ease-in-out' }, { transform: 'translateY(0) scale(1, 1)' }];
   // a premium's own land beat, on the reel stop: the hostess winks, the salt pile flashes its glitter
+  // yokai symbol pass (2026-12-03): land is its own state (idle = small, land = medium, win = large). The wink stays an idle beat; on land the
+  // hostess's head lifts toward you and settles; the loose part of each object lags the impact and settles after it; the wild's word goes quiet
+  // and its crown bounces on its own. Parts add to their idle transform (composite add), so idle picks up with no jump.
+  const LB = (el, sel, kf, ms, delay = 0, comp = 'add') => el.querySelectorAll(sel).forEach((p, i) => p.animate(kf, { duration: T(ms), delay: T(delay + i * 70), easing: 'cubic-bezier(.3,.7,.4,1)', composite: comp }));
   function symLand(el) {
-    const w = el.querySelector('.p-model .f-wink'); if (w) w.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: T(700), easing: 'linear' });
-    el.querySelectorAll('.p-salt .tw').forEach((t, i) => t.animate([{ transform: 'scale(0) rotate(0deg)', opacity: 0 }, { transform: 'scale(1.3) rotate(45deg)', opacity: 1, offset: 0.4 }, { transform: 'scale(0) rotate(90deg)', opacity: 0 }], { duration: T(520), delay: T(i * 40), easing: 'ease-out' }));
+    LB(el, '.p-model .pc', [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-4%) scale(1.05) rotate(-2deg)', offset: 0.3 }, { transform: 'translateY(1%) scale(0.99) rotate(0.8deg)', offset: 0.62 }, { transform: 'translateY(-0.4%) scale(1) rotate(-0.3deg)', offset: 0.82 }, { transform: 'translateY(0) scale(1)' }], 760, 40);
+    LB(el, '.p-salt .spoon', [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-8deg) translateY(-4%)', offset: 0.28 }, { transform: 'rotate(3deg)', offset: 0.55 }, { transform: 'rotate(-1deg)', offset: 0.78 }, { transform: 'rotate(0deg)' }], 700, 90);
+    el.querySelectorAll('.p-salt .tw').forEach((t, i) => i < 3 && t.animate([{ transform: 'scale(0) rotate(0deg)', opacity: 0 }, { transform: 'scale(1) rotate(45deg)', opacity: 1, offset: 0.4 }, { transform: 'scale(0) rotate(90deg)', opacity: 0 }], { duration: T(460), delay: T(160 + i * 60), easing: 'ease-out' }));
+    LB(el, '.p-wristbands .bandtop', [{ transform: 'translateY(0) rotate(0deg)' }, { transform: 'translateY(-6%) rotate(-3deg)', offset: 0.3 }, { transform: 'translateY(1%) rotate(1deg)', offset: 0.58 }, { transform: 'translateY(-0.6%) rotate(-0.4deg)', offset: 0.8 }, { transform: 'translateY(0) rotate(0deg)' }], 720, 70);
+    LB(el, '.p-vinyl .lab', [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-38deg)', offset: 0.35 }, { transform: 'rotate(8deg)', offset: 0.7 }, { transform: 'rotate(0deg)' }], 680, 50);
+    LB(el, '.p-shades .part', [{ transform: 'translateY(0)' }, { transform: 'translateY(5%)', offset: 0.3 }, { transform: 'translateY(-1.5%)', offset: 0.6 }, { transform: 'translateY(0)' }], 620, 60);
+    LB(el, '.wpc .wc-crown', [{ transform: 'translateY(0) rotate(0deg)' }, { transform: 'translateY(-7%) rotate(-4deg)', offset: 0.3 }, { transform: 'translateY(1.5%) rotate(2deg)', offset: 0.6 }, { transform: 'translateY(-0.5%) rotate(-0.6deg)', offset: 0.82 }, { transform: 'translateY(0) rotate(0deg)' }], 760, 80);
+  }
+  // QA (yokai symbol pass): fill the board with one symbol and play one event on every cell. 'land' drops each reel in with its weight and its land
+  // beat; 'win' swells row 2 like a winner and plays its win act (no burst); anything else leaves the board idle
+  function symQA(v, ev) {
+    board.classList.remove('showwin');
+    for (let r = 0; r < R; r++) for (let h = 0; h < H; h++) { const el = cells[r][h]; el.getAnimations().forEach(a => a.cancel()); el.classList.remove('act'); delete el.dataset.sw; el.style.transform = ''; el.style.zIndex = ''; setCell(r, h, v); }
+    if (ev === 'land') for (let r = 0; r < R; r++) for (let h = 0; h < H; h++) { const el = cells[r][h], d = T(r * 90);
+      el.animate(LAND(-480, 'cubic-bezier(.5,0,.9,.55)', WEIGHT(v)), { duration: T(420), delay: d, fill: 'forwards' });
+      setTimeout(() => sv(v) === WILD ? buzzOn(el) : symLand(el), d + T(420) * 0.7); }
+    if (ev === 'win') for (let r = 0; r < R; r++) { const el = cells[r][1]; setTimeout(() => { passFlash(el); swell(el, colOf(sv(v))); }, T(r * 70)); }
   }
   // anything that a tap or Space may cut short registers here (the drop-in, a tease)
   const skippers = new Set();
@@ -210,7 +234,7 @@
     plan.forEach((p, i) => {
       at(p.land, () => {   // the reel stops: sound, chime, wild buzz-on, badge pop, the scatter flares
         AU.cue(i === plan.length - 1 && reels.length === R ? 'reel-stop-last' : 'reel-stop', p.r);
-        if (p.scat) { AU.scatter(++scatN); const h = grid[p.r].findIndex(v => sv(v) === SCAT); if (h >= 0) scatFlare(cells[p.r][h]); }
+        if (p.scat) { AU.scatter(++scatN); const h = grid[p.r].findIndex(v => sv(v) === SCAT); if (h >= 0) { scatFlare(cells[p.r][h]); if ($('#dark').classList.contains('tdim')) cells[p.r][h].classList.add('traise'); } }
         for (let h = 0; h < H; h++) { if (sv(grid[p.r][h]) === WILD) buzzOn(cells[p.r][h]); else symLand(cells[p.r][h]); }
         if (p.tease) { AU.teaseEnd(p.k === nTease); const c = document.getElementById('tz' + p.r); if (c) c.classList.add('off'); }
       });
@@ -219,7 +243,7 @@
         at(from, () => {
           if (p.k === 1) {
             for (const q of plan) if (q.tease) { const c = fxEl('tease', cellRect(q.r, 0, 1, H)); c.id = 'tz' + q.r; c.innerHTML = '<i></i>'; fxEls.push(c); }
-            react('nate', 'point', Math.min(4000, (plan[plan.length - 1].land - from))); $('#machine').classList.add('teasing');
+            react('nate', 'point', Math.min(4000, (plan[plan.length - 1].land - from))); $('#machine').classList.add('teasing'); dimBoard(true);   // fix round 3: the board dims, the passes stay lit
           }
           const c = document.getElementById('tz' + p.r); if (c) c.classList.add('hot');
           AU.tease(p.k, p.k === nTease);
@@ -249,7 +273,7 @@
     skippers.delete(skip);
     // let the last land timer run before cleaning up
     await new Promise(r => setTimeout(r, Math.max(0, plan.length ? plan[plan.length - 1].land - (plan[plan.length - 1].start + plan[plan.length - 1].dur + T(H * 18)) : 0) + 20));
-    fxEls.forEach(e => e.remove()); $('#machine').classList.remove('teasing');
+    fxEls.forEach(e => e.remove()); if ($('#machine').classList.contains('teasing')) dimBoard(false); $('#machine').classList.remove('teasing');
     live.forEach(a => a.cancel());
     for (const r of reels) for (let h = 0; h < H; h++) cells[r][h].style.transform = '';
   }
@@ -261,14 +285,26 @@
   }
 
   // winners pop (with sparks in their colour), survivors fall, refills drop in (mirrors the engine's refill: fixed wristband cells never move)
-  async function tumbleTo(next, popped) {
+  // v8: a winner the comet swelled (1.25x, winShow) bursts from there: it punches out and blows apart (expands and fades), a ring and sparks in its line colour; a left to right ripple
+  // between(popDone): runs after the bursts, before the refill (the Encore's lights cut, a new wild reel's moment)
+  async function tumbleTo(next, popped, between) {
     const pop = new Set(popped.map(([r, h]) => r * H + h));
-    if (pop.size) AU.cue('tumble-pop', tumbleN);
-    const per = pop.size > 14 ? 4 : 7;
-    await Promise.all([...pop].map(i => { const r = (i / H) | 0, h = i % H, el = cells[r][h];
+    if (pop.size) { AU.cue('tumble-pop', tumbleN); if (liveTags.length || [...pop].some(i => cells[(i / H) | 0][i % H].dataset.sw)) AU.cue('win-pop', tumbleN); }
+    const per = pop.size > 14 ? 5 : 9;
+    if (liveTags.length) clearTags(300);
+    let lastD = 0;
+    const popDone = Promise.all([...pop].map(i => { const r = (i / H) | 0, h = i % H, el = cells[r][h];
+      if (el.dataset.sw) {
+        const col = el.dataset.lc || el.style.getPropertyValue('--c') || 'var(--text)', d = S.speed > 1 ? 0 : T(r * 22); lastD = Math.max(lastD, d);
+        setTimeout(() => { sparks(r, h, col, per); const ring = fxEl('popring', cellRect(r, h)); ring.style.setProperty('--c', col);
+          anim(ring, [{ transform: 'scale(0.5)', opacity: 0.95 }, { transform: 'scale(1.4)', opacity: 0 }], 260, { easing: 'cubic-bezier(.2,.7,.4,1)' }).then(() => ring.remove()); }, d + T(40));
+        return anim(el, [{ transform: 'scale(1.25)', opacity: 1 }, { transform: 'scale(1.45)', opacity: 1, offset: 0.3 }, { transform: 'scale(1.85)', opacity: 0 }], 230, { delay: d, easing: 'cubic-bezier(.3,.6,.5,1)' }).then(() => el.remove());
+      }
       setTimeout(() => sparks(r, h, el.style.getPropertyValue('--c') || 'var(--text)', per), T(110));
       return anim(el, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.32)', opacity: 1, offset: 0.35 }, { transform: 'scale(0)', opacity: 0 }], 320).then(() => el.remove()); }));
-    board.classList.remove('showwin');
+    // the refill starts while the last bursts are still fading (no empty beat between the pop and the drop)
+    await Promise.race([popDone, new Promise(r => setTimeout(r, lastD + T(180)))]);
+    if (between) await between(popDone);
     const jobs = [];
     for (let r = 0; r < R; r++) {
       let any = false; for (let h = 0; h < H; h++) if (pop.has(r * H + h)) any = true;
@@ -286,7 +322,7 @@
       });
       cells[r] = col; G[r] = next[r].slice();
     }
-    await Promise.all(jobs);
+    await Promise.all(jobs); await popDone;
     if (jobs.length) AU.cue('symbol-land');
     for (let r = 0; r < R; r++) for (let h = 0; h < H; h++) cells[r][h].style.transform = '';
   }
@@ -299,11 +335,26 @@
     for (const f of [$('#frame'), $('#cab')]) { f.classList.remove('build1', 'build2', 'build3'); if (n >= 1 && n <= 3) f.classList.add('build' + n); } }   // the marquee bulbs quicken with the build
   function setDropVal(text, cls) { const d = $('#dropVal'); d.textContent = text; d.className = cls || ''; }
   function resetMeter(bass) { setMeter(0); $('#frame').classList.remove('dropLive'); if (bass) setDropVal('BASS x' + bass, 'bass'); else setDropVal('', 'idle'); }   // idle: a dark display, no placeholder text
+  // fix round 4 (judge 60 fix 4): a long title (THE PARTY MOVES, CHAMPAGNE SPRAY...) never runs off a phone. The plate is measured untransformed
+  // (offsetWidth) and its title shrinks until the whole banner, at the flicker's 1.03 peak, fits the window with 8 px each side
+  function fitBanner(b) {
+    const t = b.querySelector('.t'); t.style.fontSize = ''; b.style.marginLeft = '';
+    const avail = innerWidth - 16;
+    for (let i = 0; i < 4; i++) { const w = b.offsetWidth * 1.03; if (w <= avail || !t.offsetWidth) break; t.style.fontSize = (parseFloat(getComputedStyle(t).fontSize) * Math.max(0.4, (avail / w) * 0.98)) + 'px'; }
+    // the banner centres on its container: if that is off the window centre, nudge it back inside
+    const host = b.offsetParent && b.offsetParent.getBoundingClientRect(); if (!host) return;
+    const cx = host.left + host.width * 0.5, half = Math.min(b.offsetWidth * 1.03, avail) / 2;
+    const dx = Math.max(8 + half - cx, 0) + Math.min(innerWidth - 8 - half - cx, 0); if (dx) b.style.marginLeft = dx + 'px';
+  }
   async function banner(t, s, ms = 900, cls = '', icon = null) {
     const b = $('#banner'); b.className = cls; b.querySelector('.t').textContent = t;
     const ic = b.querySelector('.ic'); ic.innerHTML = icon && AS.has(icon) ? img(icon, t) : ''; b.classList.toggle('hasic', !!ic.innerHTML);
     b.classList.toggle('artword', !!ic.innerHTML && /^tier-/.test(icon));   // a word drawn as art replaces the typed title
     b.querySelector('.s').textContent = s || ''; b.querySelector('.s').style.display = s ? '' : 'none';   // (this line sat inside the comment above in v4, so subtitles never showed)
+    fitBanner(b);
+    // fix round 2 (judge 55 item 8): a special's neon sign flickers on fast, holds, and snaps off (style.css #banner.special)
+    // fix round 3 (judge 57 fix 3): the WILD REEL, trigger, retrigger, upgrade and ENCORE lines are neon signs too (#banner.neon)
+    if (/\b(special|neon)\b/.test(cls)) { const C = 'translate(-50%,-50%)'; await anim(b, [{ opacity: 0, transform: C + ' scale(0.92)' }, { opacity: 1, transform: C + ' scale(1.03)', offset: 0.06 }, { opacity: 0.25, offset: 0.09 }, { opacity: 1, transform: C + ' scale(1)', offset: 0.12 }, { opacity: 0.55, offset: 0.15 }, { opacity: 1, offset: 0.18 }, { opacity: 1, transform: C + ' scale(1)', offset: 0.88 }, { opacity: 0, transform: C + ' scale(0.96)' }], ms, { easing: 'linear' }); return; }
     await anim(b, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(0.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', offset: 0.25 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.2)' }], ms, { easing: 'ease-out' });
   }
   function flash(color = 'var(--text)', ms = 500, peak = 0.35) { const f = $('#flash'); f.style.background = color; return anim(f, [{ opacity: peak }, { opacity: 0 }], ms); }
@@ -323,7 +374,7 @@
   let lockUntil = 0;
   const lockInput = (ms = 600) => { lockUntil = Math.max(lockUntil, performance.now() + ms); };
   const inputLocked = () => performance.now() < lockUntil;
-  const overlayUp = () => ['#scene', '#tier', '#card', '#modeMenu', '#info', '#autoMenu'].some(q => $(q).classList.contains('on'));
+  const overlayUp = () => ['#scene', '#tier', '#card', '#modeMenu', '#info', '#autoMenu', '#splash'].some(q => $(q) && $(q).classList.contains('on'));   // #splash: fix round 2
   // autoplay: BASE and HYPE only; stops on any bonus, a buy mode, or a short balance
   const AUTO = { n: 0 };
 
@@ -335,7 +386,9 @@
     $('#balance').textContent = fmt(S.balance); $('#bet').textContent = fmt(bet());
     const price = P.cfg.prices[S.mode];
     $('#modeName').textContent = S.mode === 'BASE' ? '' : MODE_INFO[S.mode][0]; $('#modeBtn').classList.toggle('armed', S.mode !== 'BASE');
-    $('#cost').textContent = price === 1 ? '' : MODE_INFO[S.mode][0] + ' ' + fmt(bet() * price); $('#cost').classList.toggle('long', $('#cost').textContent.length > 14);
+    // the mode name in the cost line hides on phones (style.css .cn): the armed mode's chip on the buy slab already names it, and the
+    // name widened the bet block into the WIN number (judge 55 item 2)
+    $('#cost').innerHTML = price === 1 ? '' : `<span class="cn">${MODE_INFO[S.mode][0]} </span>${fmt(bet() * price)}`; $('#cost').classList.toggle('long', $('#cost').textContent.length > 14);
     $('#spin').disabled = S.busy && S.slam; $('#spin').classList.toggle('busy', S.busy);
     const sp = $('#turbo'); sp.classList.toggle('on', S.speed > 0); sp.dataset.speed = S.speed;
     sp.setAttribute('aria-label', 'Speed: ' + ['normal', 'turbo', 'super turbo'][S.speed]);
@@ -347,7 +400,7 @@
   function buildModeMenu() {
     const list = $('#modeList'); list.innerHTML = '';
     for (const m of E.MODES) {
-      const b = document.createElement('button'); b.className = 'modeItem' + (m === S.mode ? ' sel' : ''); b.dataset.mode = m;
+      const b = document.createElement('button'); b.className = 'modeItem m-' + m + (m === S.mode ? ' sel' : ''); b.dataset.mode = m;   // m-*: the mode's neon colour (fix round 3)
       b.innerHTML = `<b>${MODE_INFO[m][0]}</b><span class="px">${P.cfg.prices[m]}x &middot; ${fmt(P.cfg.prices[m] * bet())}</span><small>${MODE_INFO[m][1]}</small>`;
       b.onclick = () => { S.mode = m; confirmedKey = ''; $('#modeMenu').classList.remove('on'); lockInput(300); hud(); };
       list.appendChild(b);
@@ -383,17 +436,20 @@
       const el = cells[sp.reel][sp.row]; el.innerHTML = symHTML('black'); el.dataset.k = 'black'; AU.blackCard();
       await anim(el, [{ transform: 'scale(0) rotate(-30deg)' }, { transform: 'scale(1.4) rotate(5deg)', offset: 0.6 }, { transform: 'scale(1)' }], 600);
       flash('var(--gold)', 900, 0.4); shake(900, 20);
-      react('both', 'cheer');
-      await banner('BLACK CARD', 'MAX WIN 69,420x', 2400, 'black', 'sym-blackcard');
+      react('hostess', 'bigwin'); react('nate', 'cheer');
+      await banner('BLACK CARD', 'MAX WIN 69,420x', 2400, 'neon nc-gold black', 'sym-blackcard');
       return;
     }
     const ICON = { bouncer: 'sym-bouncer', glowstick: 'sym-glowstick', saltShaker: 'sym-salt', laser: 'sym-laser', champagneSpray: 'sym-spray', neonWild: 'sym-wild' };
     const loud = specialWins(sp, sr);   // the full-board banner only when this special makes a win this spin
-    const lbl = loud ? banner(title, sub, 1100, 'special', ICON[sp.special]) : Promise.resolve();
+    let lbl = loud && sp.special !== 'bouncer' ? banner(title, sub, 1100, 'special sp-' + sp.special, ICON[sp.special]) : Promise.resolve();   // the bouncer is his own announcement
     const wildAt = (r, h) => { const v = G[r][h]; if (isBand(v) || sv(v) === SCAT) return; if (sv(v) === WILD) return; setCell(r, h, WILD); };
     if (sp.special === 'bouncer') {
-      sp.removed.forEach(([r, h]) => cells[r][h].classList.add('mark')); AU.cue('bouncer-thump');
-      await wait(500); await lbl; await tumbleTo(sp.grid, sp.removed);
+      // the bouncer barges in and punches and kicks the cards off the board (js/bouncer.js, Oz 2026-12-02); the old banner, marks, thump and pause if his rig is missing
+      const thrown = window.AHBouncer ? await AHBouncer.play({ board: $('#board'), machine: $('#machine'), cells: sp.removed.map(([r, h]) => ({ el: cells[r][h], r, h })),
+        k: () => T(1000) / 1000, slam: () => S.slam, sfx: n => AU.cue(n), shake: (ms, px) => shake(ms, px) }).catch(() => false) : false;
+      if (!thrown) { if (loud) lbl = banner(title, sub, 1100, 'special sp-bouncer', ICON[sp.special]); sp.removed.forEach(([r, h]) => cells[r][h].classList.add('mark')); AU.cue('bouncer-thump'); await wait(500); }
+      await lbl; await tumbleTo(sp.grid, sp.removed);
     } else if (sp.special === 'glowstick') {
       AU.cue('glowstick-crack', 'land');
       sp.cells.forEach(([r, h]) => { const el = cells[r][h]; el.innerHTML = symHTML('glow'); el.dataset.k = 'glow'; anim(el, [{ transform: 'scale(0.4)' }, { transform: 'scale(1)' }], 260); });
@@ -411,7 +467,7 @@
       await anim(b, [{ opacity: 1 }, { opacity: 0 }], 400); b.remove(); await lbl;
     } else if (sp.special === 'champagneSpray') {
       const b = fxEl('burst', cellRect(sp.reel, sp.row, sp.size, sp.size));
-      AU.cue('champagne-pop'); if (sp.golden) { if (loud) banner('GOLDEN SPRAY', '3x3 wild block', 900); AU.cue('glass-clink'); }
+      AU.cue('champagne-pop'); if (sp.golden) { if (loud) banner('GOLDEN SPRAY', '3x3 wild block', 900, 'special sp-champagneSpray'); AU.cue('glass-clink'); }
       await anim(b, [{ transform: 'scale(0.2)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0.9 }], 380);
       for (let r = sp.reel; r < sp.reel + sp.size; r++) for (let h = sp.row; h < sp.row + sp.size; h++) wildAt(r, h);
       await anim(b, [{ opacity: 0.9 }, { opacity: 0 }], 350); b.remove(); await lbl;
@@ -435,42 +491,162 @@
       ctx.bassShown = st.bassLevel; setDropVal('BASS x' + st.bassLevel, 'bass'); liveBuild(ctx);
     }
     const win = st.popped.length ? st.popped : [];
-    // win show (Oz 2026-12-02, like FRIES): the winners pop once over 0.3 s, then each way gets a pay tag on its last reel: pay, then the multiplier
-    board.style.setProperty('--popT', Math.max(60, T(300)) + 'ms'); board.style.setProperty('--winT', Math.max(160, T(920)) + 'ms');   // v7: each premium's own win move
-    win.forEach(([r, h]) => cells[r][h].classList.add('win'));
-    if (win.length) { board.classList.add('showwin'); await wait(300); }
-    const tags = win.length ? payTags(st, win) : [];
+    // win show v8 (Oz 2026-12-02, Sleigh Showdown reference + "the whole line cant show at once, it needs to be a trail"):
+    // no dimming, no glow boxes. A comet per winning symbol runs left to right through its winning cells (heads split where ways fork),
+    // each symbol flashes as the head passes, the pay tag sits where the head starts, and at the last reel the symbols swell to 1.25x and hold.
+    // The burst (the pop) is the tumble's removal (tumbleTo).
+    let tags = [];
+    if (win.length) {
+      tags = await winShow(st, win, ctx);
+    } else {
+      ctx.spinWin += st.pay; setWin(ctx.base + ctx.spinWin); liveBonusTotal(ctx); if (st.pay > 0) winReact(st.pay);
+    }
     if (st.lit && st.lit.length) { st.lit.forEach(([r, h]) => $(`#slot${r}${h}`).classList.add('lit')); AU.cue('strobe-click', st.lit.length); }
-    ctx.spinWin += st.pay; setWin(ctx.base + ctx.spinWin); liveBonusTotal(ctx);
     if (!tags.length && st.pay > 0) popup(`${xb(st.pay)}${st.mult > 1 ? `<span class="x">x${st.mult}</span>` : ''}`, 1000);
-    await wait(st.step >= 4 ? 800 : 620);
-    tags.forEach(d => d.remove());
     liveBuild(ctx);
-    if (st.newWildReels) for (const r of st.newWildReels) { addWildReel(r); liveBuild(ctx); reelFlash(r); AU.cue('strobe-click', 'reel'); AU.cue('crowd-cheer'); await banner('WILD REEL', 'Reel ' + (r + 1) + ' is WILD for the rest of the bonus', 1100); }
   }
-  // one pay tag per cell: the ways that end on the same last-reel cell are added into one tag (DIAGNOSIS 5), set on the cell's lower edge so the symbol stays in view
-  function payTags(st, win) {
-    if (!st.wins || !st.wins.length) return [];
-    const all = new Set(win.map(([r, h]) => r * H + h)), at = new Map(), out = [];
-    for (const w of st.wins.slice().sort((a, b) => b.pay - a.pay)) {
-      const r = w.count - 1; let row = -1;
-      for (let h = 0; h < H; h++) { const sy = sv(shown(G[r][h], r)); if ((sy === w.symbol || sy === WILD) && all.has(r * H + h)) { if (row < 0) row = h; if (at.has(r * H + h) && at.get(r * H + h).sym === w.symbol) { row = h; break; } } }
-      if (row < 0) continue;
-      const k = r * H + row; const e = at.get(k) || { r, row, pay: 0, sym: w.symbol, n: 0 }; e.pay += w.pay; e.n++; at.set(k, e);
+  // a new wild reel (VOLTA / Yacht) lands after its step's winners have popped (fix 2026-12-02: its banner used to play over the still-swelled winners).
+  // The reel turns WILD with its flash and banner as the burst ends, and the refill drops in under the banner.
+  async function wildReelMoment(reels, ctx) {
+    for (const r of reels) { addWildReel(r); liveBuild(ctx); reelFlash(r); AU.cue('strobe-click', 'reel'); AU.cue('crowd-cheer'); await banner('WILD REEL', 'Reel ' + (r + 1) + ' is WILD for the rest of the bonus', 1100, 'neon', 'sym-wild'); }
+  }
+
+  // ---------- win comets: canvas 2D over the board, additive glow, a tapered tail sampled behind the head ----------
+  const winfx = document.createElement('canvas'); winfx.id = 'winfx'; $('#fx').appendChild(winfx);
+  const wctx = winfx.getContext('2d');
+  const RGB = {};   // palette triples read once from style.css :root (--x-rgb), so the canvas uses the same colours as the CSS
+  function rgbOf(col) { const n = (/--([\w-]+)/.exec(col) || [, 'text'])[1]; if (!RGB[n]) RGB[n] = (getComputedStyle(document.documentElement).getPropertyValue('--' + n + '-rgb').trim() || '247 242 255').split(/\s+/).join(','); return RGB[n]; }
+  const WSPERF = window.__wsPerf = { ticks: 0, ms: 0, max: 0 };   // comet draw cost (QA reads it)
+  let liveTags = [];   // the step's pay tags: they stay up through the pop and leave with it (tumbleTo)
+  function clearTags(ms = 200) { const t = liveTags; liveTags = []; t.forEach(d => anim(d, [{ opacity: 1 }, { opacity: 0 }], ms, { composite: 'replace' }).then(() => d.remove())); }
+  // the cells one winning symbol pays on, reel by reel (that symbol or WILD, among the popped cells), and the comet's edges through them.
+  // Edges join each cell to the nearest winning cell on the next reel (and every cell on the next reel to its nearest on this one),
+  // so a ways win forks into separate heads where a reel holds more than one winner, without a crossing lattice.
+  // A reel that turns wild on this step (newReels) keeps its winning cells (the engine clears their pop marks), so they count without popping.
+  function wayGraph(sym, count, popSet, newReels) {
+    const nodes = [];
+    for (let r = 0; r < count; r++) { const n = []; for (let h = 0; h < H; h++) { const s = sv(shown(G[r][h], r)); if ((s === sym || s === WILD) && (popSet.has(r * H + h) || (newReels && newReels.includes(r)))) n.push(h); } if (!n.length) return null; nodes.push(n); }
+    const ED = [], LEAD = 0.42, near = (arr, h) => arr.reduce((b, x) => Math.abs(x - h) < Math.abs(b - h) ? x : b, arr[0]);
+    for (const h of nodes[0]) ED.push([0.5 - LEAD, h + 0.5, 0.5, h + 0.5]);
+    for (let r = 0; r + 1 < count; r++) {
+      const a = nodes[r], b = nodes[r + 1], seen = new Set();
+      const add = (ha, hb) => { const k = ha * 8 + hb; if (seen.has(k)) return; seen.add(k); ED.push([r + 0.5, ha + 0.5, r + 1.5, hb + 0.5]); };
+      for (const hb of b) add(near(a, hb), hb);
+      for (const ha of a) if (![...seen].some(k => ((k / 8) | 0) === ha)) add(ha, near(b, ha));
     }
-    for (const e of [...at.values()].sort((a, b) => b.pay - a.pay).slice(0, 6)) {
-      const t = fxEl('paytag', { left: `calc(var(--cell) * ${e.r + 0.5})`, top: `calc(var(--cell) * ${e.row + 0.84})` });
-      t.style.setProperty('--c', colOf(e.sym));
-      t.innerHTML = `<em>${xb(e.pay)}</em>${st.mult > 1 ? `<span class="x">x${st.mult}</span>` : ''}`;
-      t.animate([{ opacity: 0, transform: 'translate(-50%, -50%) scale(0.4)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.15)', offset: 0.7 }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], { duration: Math.max(60, T(220)), fill: 'forwards', easing: 'ease-out' });
-      out.push(t);
+    const last = count - 1; for (const h of nodes[last]) ED.push([last + 0.5, h + 0.5, last + 0.5 + LEAD * 0.7, h + 0.5]);
+    return { nodes, edges: ED, x0: 0.5 - LEAD, x1: last + 0.5 + LEAD * 0.7 };
+  }
+  // one frame of every live comet. x is in cells; the tail is the last TAIL cells of path behind the head. Alpha falls along x (a horizontal
+  // gradient per pass, so it holds on any edge angle) and the width tapers by drawing the wide passes over a shorter stretch behind the head.
+  const TAIL = 1.3;
+  const PASSES = [[0.44, 0.34, 0.5], [0.18, 0.7, 0.8], [0.085, 0.95, 1], [0.034, 1, 1]];   // [width in cells, peak alpha, share of the tail]
+  function drawComets(list) {
+    const c = CELL, dpr = winfx._dpr; wctx.setTransform(dpr, 0, 0, dpr, 0, 0); wctx.clearRect(0, 0, R * c, H * c);
+    wctx.globalCompositeOperation = 'lighter'; wctx.lineCap = 'round'; wctx.lineJoin = 'round';
+    for (const k of list) {
+      const hx = k.hx; if (hx === null) continue;
+      const rgb = k.rgb, end = Math.min(hx, k.g.x1);
+      PASSES.forEach(([wk, al, share], pi) => {
+        const lo = hx - TAIL * share; if (end <= lo) return;
+        const gr = wctx.createLinearGradient(lo * c, 0, hx * c, 0), col = pi === 3 ? '255,255,255' : rgb;
+        gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(0.6, `rgba(${col},${al * 0.45})`); gr.addColorStop(1, `rgba(${col},${al})`);
+        wctx.strokeStyle = gr; wctx.lineWidth = c * wk; wctx.beginPath();
+        for (const [x1, y1, x2, y2] of k.g.edges) {
+          const a = Math.max(x1, lo), b = Math.min(x2, end); if (b <= a) continue;
+          const dx = x2 - x1, Y = x => y1 + (y2 - y1) * (dx ? (x - x1) / dx : 0);
+          wctx.moveTo(a * c, Y(a) * c); wctx.lineTo(b * c, Y(b) * c);
+        }
+        wctx.stroke();
+      });
+      if (hx <= k.g.x1) for (const [x1, y1, x2, y2] of k.g.edges) if (hx >= x1 && hx < x2) {   // the head: a hot white core in a coloured bloom, one per fork
+        const py = (y1 + (y2 - y1) * (hx - x1) / (x2 - x1)) * c, px = hx * c, rr = c * 0.36, gr = wctx.createRadialGradient(px, py, 0, px, py, rr);
+        gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.4, `rgba(${rgb},0.65)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+        wctx.fillStyle = gr; wctx.beginPath(); wctx.arc(px, py, rr, 0, Math.PI * 2); wctx.fill();
+      }
     }
-    return out;
+  }
+  function sizeWinfx() { const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(R * CELL * dpr), h = Math.round(H * CELL * dpr);
+    if (winfx.width !== w || winfx.height !== h) { winfx.width = w; winfx.height = h; } winfx._dpr = dpr; }
+  // the quick pulse on a symbol as the head passes it (on .sym, so the cell's own transform stays free for the swell; transform only, no filter repaints)
+  function passFlash(el) { const s = el && el.querySelector('.sym'); if (!s) return;
+    s.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: Math.max(90, T(240)), easing: 'ease-out' }); }
+  // swell: 1.25x with a small overshoot over 0.15 s, held until the burst in tumbleTo
+  function swell(el, col) { if (!el || el.dataset.sw) return; el.dataset.sw = '1'; el.dataset.lc = col; el.style.transformOrigin = '50% 50%'; el.style.zIndex = '4'; el.classList.add('act');   // yokai pass: the symbol's win act
+    el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.33)', offset: 0.65 }, { transform: 'scale(1.25)' }], { duration: Math.max(50, T(150)), easing: 'cubic-bezier(.3,.8,.4,1)', fill: 'forwards' }); }
+  async function winShow(st, win, ctx) {
+    const popSet = new Set(win.map(([r, h]) => r * H + h));
+    // one comet per winning symbol, biggest pay first
+    const by = new Map();
+    for (const w of (st.wins || [])) { const e = by.get(w.symbol) || { sym: w.symbol, count: 0, pay: 0 }; e.count = Math.max(e.count, w.count); e.pay += w.pay; by.set(w.symbol, e); }
+    const list = [...by.values()].sort((a, b) => b.pay - a.pay).map(e => ({ ...e, g: wayGraph(e.sym, e.count, popSet, st.newWildReels), col: colOf(e.sym) })).filter(e => e.g);
+    const together = S.speed > 0, stagger = together ? 0 : T(120);
+    const v = 6.84 / Math.max(60, T(470));   // cells per ms: about 0.47 s across 6 reels on base
+    sizeWinfx();
+    // pay tags at the start of each line: a compact pill in the seam under reel 1's topmost winning cell (over it on the bottom row), left-aligned
+    // where the comet enters (fix 2026-12-02: it used to sit inside the cell and cover its lower third on phones). The seam is the empty margin of
+    // both cells (cell padding plus the art's own transparent edge, about 0.1 cell each side), so the pill covers no symbol. A second tag takes
+    // the cell's other seam; when that is taken too it sits to the right of the first on the same seam.
+    // fix round 1 (judge 55 item 13): tags never overlap. Each tag is a box in board px with a gap round it (its glow); it takes the
+    // nearest free seam (under its way's first cell, then over it, then the other seams), left-aligned, or the first free spot to the
+    // right of the tags already on that seam. No free spot: no tag (the WIN box still counts the money). Leftover tags from the step
+    // before leave at once, so two steps' tags never share the board.
+    document.querySelectorAll('#fx .paytag').forEach(e => { if (!liveTags.includes(e)) e.remove(); });
+    const placed = []; liveTags = [];
+    ctx.spinWin += st.pay; setWin(ctx.base + ctx.spinWin); liveBonusTotal(ctx); if (st.pay > 0) winReact(st.pay);
+    const t0 = performance.now(), ks = list.map((e, i) => ({ ...e, rgb: rgbOf(e.col), start: i * stagger, hx: null, passed: new Set(), swelled: false, tag: false }));
+    const placeTag = k => {
+      if (liveTags.length >= 6) return;
+      const h = k.g.nodes[0][0], GAP = Math.max(6, Math.round(CELL * 0.06)), X0 = Math.max(2, Math.round(CELL * 0.04));
+      const t = fxEl('paytag', {});
+      t.style.setProperty('--c', k.col);
+      t.innerHTML = `<em>${xb(k.pay)}</em>${st.mult > 1 ? `<span class="x">x${st.mult}</span>` : ''}`;
+      const w = t.offsetWidth, th = t.offsetHeight;   // one layout read per tag, at its start
+      const hits = (x, yc) => placed.some(p => x < p.r + GAP && p.l < x + w + GAP && yc - th / 2 < p.b + GAP / 2 && p.t < yc + th / 2 + GAP / 2);
+      const rank = y => y === h + 1 ? 0 : y === h ? 1 : 2 + Math.abs(y - h);
+      let spot = null;
+      for (const y of [1, 2, 3].filter(y => y < H).sort((a, b) => rank(a) - rank(b))) {
+        const yc = y * CELL, xs = [X0, ...placed.filter(p => Math.abs((p.t + p.b) / 2 - yc) < th + GAP).map(p => p.r + GAP)].sort((a, b) => a - b);
+        const x = xs.find(x => x + w <= R * CELL - 2 && !hits(x, yc)); if (x !== undefined) { spot = { x, yc, y }; break; }
+      }
+      if (!spot) { t.remove(); return; }
+      t.style.left = spot.x + 'px'; t.style.top = `calc(var(--cell) * ${spot.y})`;
+      placed.push({ l: spot.x, r: spot.x + w, t: spot.yc - th / 2, b: spot.yc + th / 2 });
+      t.animate([{ opacity: 0, transform: 'translate(0, -50%) scale(0.4)' }, { opacity: 1, transform: 'translate(0, -50%) scale(1.05)', offset: 0.7 }, { opacity: 1, transform: 'translate(0, -50%) scale(1)' }], { duration: Math.max(60, T(200)), fill: 'forwards', easing: 'ease-out' });
+      liveTags.push(t);
+    };
+    if (ks.length) AU.cue('line-draw', ks.length);
+    await new Promise(done => {
+      const tick = () => {
+        const now = performance.now() - t0; let live = false;
+        for (const k of ks) {
+          if (now < k.start) { live = true; continue; }
+          if (!k.tag) { k.tag = true; placeTag(k); if (k.start > 0) AU.cue('line-draw', 'next'); }
+          k.hx = k.g.x0 + (now - k.start) * v;
+          for (let r = 0; r < k.count; r++) if (k.hx >= r + 0.5 && !k.passed.has(r)) { k.passed.add(r); for (const h of k.g.nodes[r]) passFlash(cells[r][h]); }
+          if (!k.swelled && k.hx >= k.count - 0.5) { k.swelled = true; for (let r = 0; r < k.count; r++) for (const h of k.g.nodes[r]) if (popSet.has(r * H + h)) swell(cells[r][h], k.col); }
+          if (k.hx < k.g.x1 + TAIL) live = true; else k.hx = null;
+        }
+        const tq = performance.now(); drawComets(ks); WSPERF.ticks++; WSPERF.ms += performance.now() - tq; WSPERF.max = Math.max(WSPERF.max, performance.now() - tq);
+        if (live) requestAnimationFrame(tick); else { wctx.setTransform(1, 0, 0, 1, 0, 0); wctx.clearRect(0, 0, winfx.width, winfx.height); done(); }
+      };
+      requestAnimationFrame(tick);
+    });
+    // anything popped that no comet reached (a cell outside every way read) still swells, so every winner leaves the same way
+    for (const [r, h] of win) swell(cells[r][h], cells[r][h].style.getPropertyValue('--c') || 'var(--text)');
+    if (!ks.length) await wait(150);
+    // the hold before the pop: a beat on base, longer for the DROP and for a big step, none on super turbo
+    const big = st.pay >= 10 || st.step >= 4;
+    if (S.speed < 2) await wait(big ? 380 : 200);
+    return liveTags;
   }
 
   // ---------- characters: CSS on the stills until the rig lands; feet stay planted (every move is from the bottom centre) ----------
   const CH = { nate: $('.char.nate .act'), hostess: $('.char.hostess .act') };
   const LEAN = { nate: 1, hostess: -1 };   // toward the board
+  // the hostess leads every win (Oz 2026-12-02); Nate only joins on bigger ones
+  function winReact(x) {   // x = the step's pay in x bet
+    react('hostess', x >= 5 ? 'jump' : 'cheer'); if (x >= 5) react('nate', 'cheer'); }
   function react(who, kind, ms) {
     if (who === 'both') { react('nate', kind, ms); react('hostess', kind, ms); return; }
     if (window.AHRig && AHRig.chars[who]) { AHRig.play(who, kind, ms); return; }   // the Rigby rigs (js/rig.js, assets/rig/INTEGRATION.md) when they mounted
@@ -506,7 +682,7 @@
     await wait(beat);
     dk.classList.remove('on'); setTimeout(() => dk.classList.remove('cut'), 120);
     $('#frame').classList.add('dropLive');
-    flash('var(--mag)', 650, 0.28); shake(700, 18); react('both', 'cheer');   // s7 line 16: a soft accent bloom, never a black-to-white strobe
+    flash('var(--mag)', 650, 0.28); shake(700, 18); react('hostess', 'jump'); react('nate', 'cheer');   // s7 line 16: a soft accent bloom, never a black-to-white strobe
     if (bass) setDropVal('BASS x' + value, 'bass'); else setDropVal('DROP x' + value, 'live');
     await banner('DROP!', bass ? 'BASS x' + value : 'x' + value, 1500, 'drop', 'tier-drop');
   }
@@ -515,7 +691,19 @@
   function addWildReel(r) { if (!WREELS.has(r)) { WREELS.add(r); for (let h = 0; h < H; h++) if (cells[r] && cells[r][h]) setCell(r, h, G[r][h]); }
     if (document.getElementById('wr' + r)) return;
     const d = document.createElement('div'); d.className = 'wreel'; d.id = 'wr' + r; d.style.left = `calc(var(--cell) * ${r})`; $('#slots').appendChild(d);
-    const t = document.createElement('div'); t.className = 'wreelTag'; t.id = 'wrt' + r; t.textContent = 'WILD REEL'; t.style.left = `calc(var(--cell) * ${r})`; $('#fx').appendChild(t); }
+    const t = document.createElement('div'); t.className = 'wreelTag'; t.id = 'wrt' + r; t.textContent = 'WILD REEL'; t.style.left = `calc(var(--cell) * ${r})`; $('#fx').appendChild(t); fitTag(t); }
+  // fix round 5 (phone landscape, 844x390): two wild reels side by side drew their WILD REEL tags over each other (the pill was wider than a reel).
+  // Each tag now keeps inside its own reel: CSS caps it at the reel width less 6 px, its font shrinks to fit on one line down to 9 px, and below
+  // that it breaks onto two lines (WILD over REEL) at the largest size that fits (down to 7 px). Refit on every layout.
+  function fitTag(t) {
+    if (!t || !t.isConnected) return; t.style.fontSize = ''; t.classList.remove('two');
+    const avail = CELL - 6; if (!t.offsetWidth || avail <= 0) return;
+    const shrink = min => { let fs = parseFloat(getComputedStyle(t).fontSize);
+      for (let i = 0; i < 10 && t.scrollWidth > avail + 0.5 && fs > min; i++) { fs = Math.max(min, Math.floor(fs * avail / t.scrollWidth * 10) / 10 - 0.2); t.style.fontSize = fs + 'px'; } };
+    shrink(9); if (t.scrollWidth <= avail + 0.5) return;   // one line while it reads at 9 px or more
+    t.style.fontSize = ''; t.classList.add('two'); shrink(7);   // else two lines, as large as REEL allows
+  }
+  function fitTags() { document.querySelectorAll('.wreelTag').forEach(fitTag); }
   // the wild-reel moment lights that reel only (it used to wash the whole screen cyan)
   function reelFlash(r) { const f = fxEl('reelflash', cellRect(r, 0, 1, H));
     anim(f, [{ opacity: 0.95 }, { opacity: 0.6, offset: 0.3 }, { opacity: 0 }], 700).then(() => f.remove()); }
@@ -547,14 +735,20 @@
       if (st.phase === 'encore' && !encDone) { await encore(sr.encore); encDone = true; }
       await playStep(st, ctx);
       const nx = steps[i + 1];
-      let next;
+      let next, cut = false, wrShow = null;
       if (nx && nx.phase === st.phase) next = nx.grid;
       else if (st.phase === 'spin' && sr.encore) {   // the board between the last tumble and the Encore is not in the record:
-        // the lights go out first, so the respun reels' gaps (hidden blanks) fall in the dark, never on a lit board
+        // the pay tags stay up through the pop like every other win, then the lights cut before the refill,
+        // so the respun reels' gaps (hidden blanks) fall in the dark, never on a lit board
         next = sr.encore.grid.map((col, r) => sr.encore.reels.includes(r) ? fillBlank(r, st.popped) : col.slice());
-        await lightsOff();
+        cut = true;
       } else next = sr.finalGrid;
-      await tumbleTo(next, st.popped);
+      const wr = st.newWildReels && st.newWildReels.length ? st.newWildReels : null;
+      await tumbleTo(next, st.popped, (cut || wr) ? async popDone => {
+        if (cut) { await popDone; await lightsOff(); }
+        if (wr) { await popDone; wrShow = wildReelMoment(wr, ctx); }
+      } : null);
+      if (wrShow) await wrShow;
       if ($('#dark').classList.contains('on')) document.querySelectorAll('.cell.scatter').forEach(c => c.classList.add('raised'));
     }
     if (sr.encore && !encDone) await encore(sr.encore);
@@ -576,22 +770,29 @@
     const col = new Array(H).fill('blank'); let k = 0; for (let h = H - 1; h >= 0 && k < surv.length; h--) col[h] = surv[k++];
     return col;
   }
+  // fix round 3 (judge 57 fix 10): a softer dim (#dark.tdim) for the tease and the trigger; the landed VIP PASSES sit above it (.traise).
+  // Kept apart from #dark.on, which ENCORE and the DROP own.
+  function dimBoard(on) {
+    $('#dark').classList.toggle('tdim', on);
+    if (on) document.querySelectorAll('.cell.scatter').forEach(c => c.classList.add('traise'));
+    else document.querySelectorAll('.cell.traise').forEach(c => c.classList.remove('traise'));
+  }
   async function lightsOff() {   // ENCORE: the lights cut, only the two VIP passes stay lit
     if ($('#dark').classList.contains('on')) return;
     document.querySelectorAll('.cell.scatter').forEach(c => c.classList.add('raised'));
-    $('#dark').classList.add('on'); AU.cue('encore-hum'); await wait(400);
+    clearTags(); $('#dark').classList.add('on'); AU.cue('encore-hum'); await wait(400);
   }
   async function encore(enc) {
     await lightsOff();
     document.querySelectorAll('.cell.scatter').forEach(c => c.classList.add('raised'));
-    await banner('ENCORE', 'Run it back', 1000);
+    await banner('ENCORE', 'Run it back', 1000, 'neon nc-mag');
     AU.cue('record-scratch', 'encore');
     const held = G.filter((col, r) => !enc.reels.includes(r) && col.some(v => sv(v) === SCAT)).length;
     await dropIn(enc.grid, enc.reels, held, true);
     document.querySelectorAll('.cell.scatter').forEach(c => c.classList.add('raised'));
     await wait(250);
     $('#dark').classList.remove('on'); document.querySelectorAll('.cell.raised').forEach(c => c.classList.remove('raised'));
-    if (enc.bonus) { AU.cue('crowd-cheer', 'encore'); await banner('ENCORE HIT', enc.scatters + ' VIP PASSES', 1100); }
+    if (enc.bonus) { AU.cue('crowd-cheer', 'encore'); await banner('ENCORE HIT', enc.scatters + ' VIP PASSES', 1100, 'neon nc-gold', 'sym-scatter'); }
     else AU.cue('crowd-ohhh');
   }
 
@@ -637,14 +838,46 @@
   $('#scene').addEventListener('click', () => sceneResolve && sceneResolve());
   async function venueIntro(v, how, spinsTxt = '10 FREE SPINS') {
     const [name, bonus, rule] = VENUE_INFO[v];
-    // seamless: the old board dims, the venue background crossfades in behind it, then the scene rises over it
-    board.classList.add('intro'); setVenue(v); await wait(380);
+    // fix round 3 (judge 57 fix 6): a full-screen neon burst in the venue's colour covers the swap (board dims, venue art and the scene come in
+    // under it), then opens on the intro. The envelope raises the cover before its card closes, so the bare board never shows.
+    await coverIn(v);
+    $('#dark').classList.remove('tdim'); document.querySelectorAll('.cell.traise').forEach(c => c.classList.remove('traise'));
+    board.classList.add('intro'); setVenue(v);
     AU.bonusIntro(v); react('hostess', 'toast'); react('nate', 'cheer');
     const t = TITLE_ART[v];
-    await scene('intro', `<div class="how">${how}</div><div class="vname">${name}</div>
+    const sp = scene('intro', `<div class="how">${how}</div><div class="vname">${name}</div>
       ${AS.has(t) ? `<img class="title" src="${AS.url(t)}" alt="${bonus}">` : `<div class="title txt">${bonus}</div>`}
       <p class="rule">${rule}</p><div class="spins">${spinsTxt}</div><div class="smax">WIN UP TO ${P.cap.toLocaleString('en-US')}x</div><button class="press">PRESS TO START</button>
       <img class="scn-char" src="${AS.url('nate')}" alt="">`, { press: true, bg: venueBg(v) });
+    await wait(260); coverOut();
+    await sp;
+  }
+  // the cover: #wipe (style.css fix round 3). coverIn resolves once the screen is covered; a second call while it is up resolves at once.
+  // judge round 3 fix 6: each bonus venue has its own drawn cover (Recraft, assets/final/cover-<venue>.webp): a tunnel of neon frames rushing to
+  // the venue's neon sign (Beach palm and sunset, Warehouse subwoofer, VOLTA bolt, Yacht wheel and coupes). Same timings as fix round 3:
+  // it opens from the centre over 0.28 s while the art zooms in out of a white flash, the swap happens under it, then it fades over 0.42 s
+  // while the art keeps pushing in. A venue with no art (or art not decoded yet) still gets the CSS burst in its colour.
+  const VENUE_COL = { Beach: 'var(--pink)', Warehouse: 'var(--blue)', VOLTA: 'var(--cyan)', Yacht: 'var(--gold)', Rooftop: 'var(--mag)' };
+  const COVER_ART = { Beach: 'cover-beach', Warehouse: 'cover-warehouse', VOLTA: 'cover-volta', Yacht: 'cover-yacht' };
+  let coverUp = false;
+  function wipeEl() { let w = document.getElementById('wipe'); if (!w) { w = document.createElement('div'); w.id = 'wipe'; w.innerHTML = '<img class="wart" alt="" decoding="async"><i></i><i></i><i></i>'; $('#app').appendChild(w); } return w; }
+  async function coverIn(v) {
+    if (coverUp) return; coverUp = true;
+    const w = wipeEl(), img = w.querySelector('.wart'), art = COVER_ART[v], drawn = !!art && AS.has(art);
+    w.getAnimations({ subtree: true }).forEach(a => a.cancel()); w.style.setProperty('--wc', VENUE_COL[v] || 'var(--mag)');
+    w.classList.toggle('art', drawn); if (drawn) { if (img.getAttribute('src') !== AS.url(art)) img.src = AS.url(art); } else img.removeAttribute('src');
+    w.classList.add('on');
+    if (drawn) img.animate([{ transform: 'scale(1.24)', filter: 'brightness(2.2) saturate(0.6)' }, { transform: 'scale(1.03)', filter: 'brightness(1) saturate(1)' }], { duration: Math.max(1, T(280)), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
+    else w.querySelectorAll('i').forEach((b, i) => b.animate([{ transform: getComputedStyle(b).transform + ' scaleX(0.05)', opacity: 0 }, { transform: getComputedStyle(b).transform + ' scaleX(1)', opacity: 0.9 }], { duration: T(300), delay: T(i * 40), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }));
+    AU.cue('strobe-click', 'reel');
+    await anim(w, [{ opacity: 0, clipPath: 'circle(0% at 50% 50%)' }, { opacity: 1, clipPath: 'circle(30% at 50% 50%)', offset: 0.35 }, { opacity: 1, clipPath: 'circle(80% at 50% 50%)' }], 280, { easing: 'ease-in', fill: 'forwards' });
+  }
+  function coverOut() {
+    if (!coverUp) return; coverUp = false;
+    const w = wipeEl(), img = w.querySelector('.wart');
+    if (w.classList.contains('art')) img.animate([{ transform: 'scale(1.03)' }, { transform: 'scale(1.12)' }], { duration: Math.max(1, T(420)), easing: 'ease-in', fill: 'forwards' });
+    anim(w, [{ opacity: 1, clipPath: 'circle(80% at 50% 50%)', filter: 'brightness(1.4)' }, { opacity: 0, clipPath: 'circle(80% at 50% 50%)', filter: 'brightness(1)' }], 420, { easing: 'ease-out', fill: 'forwards' })
+      .then(() => { if (!coverUp) { w.classList.remove('on'); w.getAnimations({ subtree: true }).forEach(a => a.cancel()); } });
   }
   // count up to x in el, landing on the exact total; .finish() jumps to it
   function counter(el, x, ms, ease = p => 1 - Math.pow(1 - p, 2), onVal = null) {
@@ -660,7 +893,7 @@
     });
     return c;
   }
-  async function bonusEnd(venue, bonusWin, played, best, paid = 1) {
+  async function bonusEnd(venue, bonusWin, played, best, paid = 1, onBack = null) {
     const [name, bonus] = VENUE_INFO[venue];
     let cnt = null;
     const p = scene('end', `<div class="how">${name} &middot; ${bonus}</div>
@@ -672,7 +905,7 @@
       { auto: 2200 + Math.min(4000, 1200 + bonusWin * 6) + 3200, bg: venueBg(venue),
         onTap: () => { if (cnt && !cnt.done) { cnt.finish(); return true; } return false; },
         // the return: the rooftop crossfades in under the card as it fades
-        onClose: () => { setVenue('Rooftop'); AU.bonusExit(); } });
+        onClose: () => { setVenue('Rooftop'); AU.bonusExit(); if (onBack) onBack(); } });   // onBack: the base board is repainted while the card still covers it
     await wait(450);
     // the one celebration of a bonus: the tier word climbs BIG, MEGA, EPIC... inside this card as the count passes each line
     // (the separate tier card no longer fires after a bonus)
@@ -683,16 +916,35 @@
       if (i === cur) return; cur = i; const t = steps[i], w = $('#scene .etier'), fx = $('#scene .efx'); if (!w) return;
       w.innerHTML = AS.has(t[3]) ? img(t[3], t[2]) : `<span>${t[2]}</span>`; w.dataset.t = t[1]; S.endTiers = (S.endTiers || []).concat(t[1]);
       w.animate([{ transform: 'scale(0.2) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
-      AU.tier(t[1]); react('both', 'bigwin'); if (fx) confetti(fx, Math.min(40, 18 + i * 8));
+      AU.tier(t[1]); react('hostess', 'bigwin'); react('nate', 'cheer'); if (fx) confetti(fx, Math.min(40, 18 + i * 8));
     };
     S.endTiers = [];
     cnt = counter($('#scene .total'), bonusWin, Math.min(4000, 1200 + bonusWin * 6), undefined, showTier);
     cnt.promise.then(() => { const t = $('#scene .total'); if (t) t.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380 }); });
     await p;
   }
+  // fix round 1 (judge 55 item 1): the bonus board never stays on the rooftop reels. The base board from before the bonus is kept
+  // (in base-only symbols: VIP PASSES, cash bands, specials and multiplier wilds become card symbols on a fixed pattern, no RNG),
+  // repainted under the PARTY'S OVER card as it starts to fade, and settles in reel by reel once the card is gone.
+  const BASE_FILL = [5, 8, 6, 9, 7, 5, 9, 6];
+  function baseLook(g) { return g.map((col, r) => col.map((v, h) => { const s = sv(v); return (typeof s === 'number' && s >= 0 && s <= 9) || s === WILD ? s : BASE_FILL[(r * H + h) % BASE_FILL.length]; })); }
+  function restoreBase(g) {
+    clearBuild(); clearTags(0); $('#dark').classList.remove('on', 'cut'); $('#bonusbar').classList.remove('on'); resetMeter(null);
+    for (let r = 0; r < R; r++) for (let h = 0; h < H; h++) {
+      const el = cells[r][h]; el.getAnimations().forEach(a => a.cancel()); el.classList.remove('win', 'mark', 'raised', 'spcue', 'act'); delete el.dataset.sw; delete el.dataset.lc;
+      el.style.opacity = ''; el.style.transform = ''; el.style.zIndex = ''; setCell(r, h, g[r][h]);
+    }
+    document.querySelectorAll('#fx .paytag, #fx .stamp, #fx .tease, #fx .popring').forEach(e => e.remove());
+  }
+  function settleIn() {   // the rooftop board drops softly into place, left to right (transform and opacity on .sym only)
+    for (let r = 0; r < R; r++) for (let h = 0; h < H; h++) { const s = cells[r][h] && cells[r][h].querySelector('.sym'); if (!s) continue;
+      s.animate([{ opacity: 0, transform: 'translateY(-22%) scale(0.92)' }, { opacity: 1, transform: 'translateY(3%) scale(1.02)', offset: 0.7 }, { opacity: 1, transform: 'none' }],
+        { duration: T(420), delay: T(r * 55 + (H - h) * 18), easing: 'ease-out', fill: 'backwards' }); }
+  }
   async function playBonus(spins, ctx, how) {
     S.bonuses = (S.bonuses || 0) + 1;
     let venue = spins[0].venue;
+    const baseBoard = baseLook(G);   // the rooftop board the player left (item 1)
     clearBuild();
     await venueIntro(venue, how);
     const bb = $('#bonusbar'); bb.classList.add('on');
@@ -711,10 +963,10 @@
       $('#bbBuild').textContent = buildText(sr, venue);
       $('#bbBuild').classList.toggle('hot', venue !== 'Beach');
       if (sr.black) break;
-      if (sr.retrigger) { flash('var(--gold)', 400); AU.retrigger(sr.retrigger.add); react('hostess', 'toast'); await banner('+' + sr.retrigger.add + ' SPINS', 'VIP PASSES', 1200); }
+      if (sr.retrigger) { flash('var(--gold)', 400); AU.retrigger(sr.retrigger.add); react('hostess', 'toast'); await banner('+' + sr.retrigger.add + ' SPINS', 'VIP PASSES', 1200, 'neon nc-gold', 'sym-scatter'); }
       if (sr.venueChange) {
         flash('var(--accent)', 600, 0.3); shake(500, 10); AU.upgrade(sr.venueChange.to); react('both', 'cheer');
-        await banner('THE PARTY MOVES', VENUE_INFO[sr.venueChange.to][0] + ' · ' + VENUE_INFO[sr.venueChange.to][1], 1800);
+        await banner('THE PARTY MOVES', VENUE_INFO[sr.venueChange.to][0] + ' · ' + VENUE_INFO[sr.venueChange.to][1], 1800, 'neon ' + ({ Beach: 'nc-pink', Warehouse: 'nc-blue', VOLTA: 'nc-cyan', Yacht: 'nc-gold' }[sr.venueChange.to] || ''));
         venue = sr.venueChange.to; resetMeter(null);
         if (sr.venueChange.from === 'Beach' || venue === 'VOLTA') clearBuild();
         if (venue === 'Warehouse' || venue === 'Yacht') { ctx.bassNow = null; }
@@ -726,9 +978,9 @@
     const last = spins[spins.length - 1];
     const bonusWin = last.total - (ctx.roundStart || 0);
     board.classList.add('intro');
-    await bonusEnd(venue, bonusWin, last.spin, best, ctx.paid || 1);
+    await bonusEnd(venue, bonusWin, last.spin, best, ctx.paid || 1, () => restoreBase(baseBoard));
     ctx.celebrated = true;   // the end card carried the tier: no second card after it
-    board.classList.remove('intro');
+    board.classList.remove('intro'); settleIn();
     ctx.onSync = null; ctx.inBonus = false; bb.classList.remove('on'); clearBuild(); resetMeter(null);
   }
 
@@ -737,13 +989,17 @@
   async function playRoundUI(mode, seed) {
     if (S.busy) return;
     const cost = bet() * P.cfg.prices[mode];
-    if (S.balance < cost) { await banner('NOT ENOUGH', 'Lower the bet', 1000); return; }
+    if (S.balance < cost) { await banner('NOT ENOUGH', 'Lower the bet', 1000, 'neon nc-pink'); return; }
     S.busy = true; S.slam = false; hud();
     try {
       S.balance -= cost; setWin(0); hud();
       if (seed === undefined) seed = nextSeed();
       const rec = [];
-      const out = E.playRound(new E.Game(P, seed), P, mode, rec);
+      // fix round 4 (judge 60 fix 9), debug only: the BLACK mode's Black Card chance is 2e-8 a round, so no seed search can find one. A QA force
+      // (dbgBlack, set by force('blackCard') on ?debug / ?seed URLs) lifts that chance to 1 for this one round's sim, then puts it back
+      let out;
+      if (dbgBlack && mode === 'BLACK') { const sp = P.sets.black.sp, was = sp[6]; dbgBlack = false; sp[6] = 1; try { out = E.playRound(new E.Game(P, seed), P, mode, rec); } finally { sp[6] = was; } }
+      else out = E.playRound(new E.Game(P, seed), P, mode, rec);
       S.lastRound = { seed, mode, x: out.x, rec };
       const ctx = { base: 0, spinWin: 0, roundStart: 0, paid: P.cfg.prices[mode] };
       let i = 0;
@@ -759,7 +1015,8 @@
         if (sr.trigger) {
           document.querySelectorAll('.cell.scatter').forEach(c => anim(c, [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', filter: 'brightness(1.8)' }, { transform: 'scale(1)' }], 700, { iterations: 2 }));
           flash('var(--gold)', 600); AU.trigger(sr.scatters); react('hostess', 'toast'); react('nate', 'cheer');
-          await banner(sr.scatters + ' VIP PASSES', 'Nate takes you to the ' + VENUE_INFO[sr.trigger][0], 1800);
+          dimBoard(true);   // fix round 3 (judge 57 fix 10): the board dims under the passes; venueIntro lifts it under the cover
+          await banner(sr.scatters + ' VIP PASSES', 'Nate takes you to the ' + VENUE_INFO[sr.trigger][0], 1800, 'neon nc-gold', 'sym-scatter');
           ctx.roundStart = sr.total; ctx.base = sr.total;
           await playBonus(rec.slice(1), ctx, sr.via === 'encore' ? 'ENCORE TRIGGER' : 'BONUS');
         }
@@ -772,9 +1029,58 @@
       S.rounds++;
       if (['GUEST', 'BEACH', 'WAREHOUSE', 'VOLTA', 'VIP', 'BLACK'].includes(mode)) S.mode = 'BASE';
     } catch (e) { console.error(e); S.errors.push(String(e)); }
-    finally { S.busy = false; S.slam = false; lockInput(450); hud(); setTimeout(() => { if (!S.busy) resetMeter(null); }, 900); }   // the meter goes quiet once the round is over
+    // fix round 1 (judge 55 item 6): no blanket lock after a round. A plain round takes the next SPIN tap at once; every overlay
+    // (card, scene, tier card, confirm) still locks presses as it closes (lockInput in each), so a press meant to skip one never spins.
+    // A second tap can never double-spin: playRoundUI returns while S.busy, and a tap while busy is a slam.
+    finally { S.busy = false; S.slam = false; hud(); setTimeout(() => { if (!S.busy) resetMeter(null); }, 900); }   // the meter goes quiet once the round is over
   }
+  // fix round 2 (judge 55 item 5): the Guest List reveal. A drawn envelope (Recraft, style/recraft/final/env-*.png) shakes, the seal breaks and the
+  // flap tears in two, a card slides out and shuffles BEACH / WAREHOUSE / VOLTA, slowing onto the venue. The venue is the engine's (rec[0].venue,
+  // drawn before this runs): the shuffle is a fixed strip built to stop on it, with no random number. About 3.3 s normal, shorter on turbo; a tap skips.
+  const ENV_ORDER = ['Beach', 'Warehouse', 'VOLTA'], ENV_COL = { Beach: 'var(--pink)', Warehouse: 'var(--blue)', VOLTA: 'var(--cyan)' };
   async function envelope(venue) {
+    if (!AS.has('env-body') || !AS.has('env-flap') || !ENV_ORDER.includes(venue)) return envelopeFlat(venue);
+    const laps = [3, 2, 1][S.speed], k = laps * 3 + ENV_ORDER.indexOf(venue);   // strip items 0..k, item k is the venue
+    const item = v => `<div class="eitem" style="--ic:${ENV_COL[v]}">${AS.has(TITLE_ART[v]) ? img(TITLE_ART[v], VENUE_INFO[v][1]) : ''}<b>${VENUE_INFO[v][0]}</b></div>`;
+    let strip = ''; for (let i = 0; i <= k; i++) strip += item(ENV_ORDER[i % 3]);
+    const p = card(`${AS.has('title-guestlist') ? `<img class="title" src="${AS.url('title-guestlist')}" alt="GUEST LIST">` : '<h2>GUEST LIST</h2>'}
+      <div id="env2"><div class="ewrap"><div class="eback"></div><div class="ecard" id="ecard"><div class="ereel">${strip}</div><i class="eblur"></i></div>
+      <img class="ebody" src="${AS.url('env-body')}" alt="" draggable="false"><img class="eflap l" src="${AS.url('env-flap')}" alt="" draggable="false"><img class="eflap r" src="${AS.url('env-flap')}" alt="" draggable="false"></div></div>
+      <p id="envSub">Sealed. Who's on the list tonight?</p>`, 60000, 'guest');
+    let skipped = false; p.then(() => { skipped = true; });
+    const step = ms => Promise.race([wait(ms), p]), race = a => Promise.race([a, p]);
+    const W = document.querySelector('#env2 .ewrap'), ec = document.getElementById('ecard'), reel = ec.querySelector('.ereel'), fl = W.querySelectorAll('.eflap');
+    const up = -W.offsetHeight * 0.78;
+    // 1. in, then the shake builds
+    anim(W, [{ transform: 'translateY(-24px) scale(0.86)', opacity: 0 }, { transform: 'none', opacity: 1 }], 280);
+    await step(300); if (skipped) return;
+    const sk = []; for (let i = 0; i <= 12; i++) { const a = 1 + i / 12 * 6, s = i % 2 ? 1 : -1; sk.push({ transform: `rotate(${s * a}deg) translateX(${s * a * 0.6}px)` }); } sk.push({ transform: 'none' });
+    AU.cue('heartbeat'); await race(anim(W, sk, 560, { easing: 'linear', fill: 'none' })); if (skipped) return;
+    // 2. the seal breaks, the flap tears in two and flies off
+    AU.cue('envelope-tear'); flash('var(--gold)', 360, 0.22);
+    anim(fl[0], [{ transform: 'none', opacity: 1 }, { transform: 'translate(-34%, -46%) rotate(-30deg)', opacity: 0 }], 520, { easing: 'cubic-bezier(.2,.7,.4,1)' });
+    anim(fl[1], [{ transform: 'none', opacity: 1 }, { transform: 'translate(34%, -46%) rotate(30deg)', opacity: 0 }], 520, { easing: 'cubic-bezier(.2,.7,.4,1)' });
+    await step(200); if (skipped) return;
+    // 3. the card slides out
+    await race(anim(ec, [{ transform: 'translateY(0)' }, { transform: `translateY(${up}px)` }], 380, { easing: 'cubic-bezier(.2,.9,.3,1.12)' })); if (skipped) return;
+    // 4. the shuffle: the strip runs fast and slows onto item k; the card's rim takes each venue's colour as it passes
+    const ih = reel.firstElementChild.offsetHeight; let last = -1;
+    const run = reel.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-k * ih}px)` }], { duration: Math.max(1, T(1300)), easing: 'cubic-bezier(.1,.62,.2,1)', fill: 'forwards' });
+    const tick = () => { if (skipped || run.playState === 'finished') return; const y = new DOMMatrixReadOnly(getComputedStyle(reel).transform).m42, i = Math.max(0, Math.min(k, Math.round(-y / ih)));
+      if (i !== last) { last = i; ec.style.setProperty('--vc', ENV_COL[ENV_ORDER[i % 3]]); AU.cue('count-tick', i / k); } requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    await race(run.finished.catch(() => {})); if (skipped) return;
+    // 5. it lands: the rim and a flash in the venue's colour, a slam, the crowd (and the MC on VOLTA)
+    ec.style.setProperty('--vc', ENV_COL[venue]); ec.classList.add('landed'); AU.cue('reel-stop-last'); AU.cue(venue === 'VOLTA' ? 'mc-lets-go' : 'crowd-cheer');
+    anim(ec, [{ transform: `translateY(${up}px) scale(1.12)` }, { transform: `translateY(${up}px) scale(1)` }], 380, { easing: 'cubic-bezier(.3,1.6,.5,1)' });
+    flash(ENV_COL[venue], 420, 0.28); react('nate', 'cheer');
+    document.getElementById('envSub').textContent = 'You are on the list at the ' + VENUE_INFO[venue][0] + ': ' + VENUE_INFO[venue][1];
+    await step(750);
+    if (!skipped) await coverIn(venue);   // fix round 3: the venue's neon burst covers the screen before the card closes, so the bare board never shows
+    if (!skipped && cardResolve) cardResolve();
+    await p;
+  }
+  async function envelopeFlat(venue) {   // the flat CSS card from before fix round 2: the fallback when the envelope art is missing
     const c = $('#card'), b = c.querySelector('.cardbox');
     const p = card(`${AS.has('title-guestlist') ? `<img class="title" src="${AS.url('title-guestlist')}" alt="GUEST LIST">` : '<h2>GUEST LIST</h2>'}<h1>YOUR ENVELOPE</h1><div class="envelope" id="env"><span class="seal"></span><span id="envTxt"></span></div><p id="envSub">Sealed. Who's on the list tonight?</p>`, 3000);
     await wait(900);
@@ -813,7 +1119,7 @@
       if (i <= cur) return; cur = i; const t = steps[i]; ov.dataset.t = t[1];
       word.innerHTML = AS.has(t[3]) ? img(t[3], t[2]) : `<span class="w1">${t[1]}</span><span class="w2">WIN</span>`;
       word.animate([{ transform: 'scale(0.2) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1.22) rotate(2deg)', opacity: 1, offset: 0.55 }, { transform: 'scale(0.96) rotate(0deg)', offset: 0.8 }, { transform: 'scale(1)', opacity: 1 }], { duration: 560, easing: 'ease-out' });
-      flash(t[1] === 'MAX' ? 'var(--gold)' : 'var(--mag)', 420, 0.22); AU.tier(t[1]); confetti(tfx, Math.min(46, 20 + i * 8)); react('both', 'bigwin');
+      flash(t[1] === 'MAX' ? 'var(--gold)' : 'var(--mag)', 420, 0.22); AU.tier(t[1]); confetti(tfx, Math.min(46, 20 + i * 8)); react('hostess', 'bigwin'); react('nate', 'cheer');
       ov.querySelector('.tbody').animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(5px,-5px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(0,0)' }], { duration: 360, easing: 'linear' });
     };
     show(0);
@@ -853,15 +1159,20 @@
     champagneSpray: ['VIP', o => o.mask & 16], neonWild: ['VIP', o => o.mask & 32], blackCard: ['BLACK', o => o.mask & 64],
     encore: ['BASE', o => o.encore === 1], encoreBonus: ['BASE', o => o.encore === 2],
     beach: ['HYPE', o => o.trig === 1 && o.via === 'scat'], warehouse: ['HYPE', o => o.trig === 2], volta: ['HYPE', o => o.trig === 3], yacht: ['HYPE', o => o.trig === 4],
-    upgrade: ['BEACH', o => o.upgrades > 0],
+    upgrade: ['BEACH', o => o.upgrades > 0], retrigger: ['BEACH', (o, rec) => rec.some(r => r && r.retrigger)],   // retrigger: fix round 3 QA
     // anticipation: the 2nd VIP PASS lands on reel 2 to 5, so at least one reel is still to land
     tease: ['BASE', (o, rec) => { if (o.trig) return false; const g = rec[0] && rec[0].grid; if (!g) return false; let n = 0; for (let r = 0; r < 5; r++) if (g[r].some(v => sv(v) === SCAT)) { n++; if (n === 2) return true; } return false; }],
     teaseHit: ['HYPE', (o, rec) => { const g = rec[0] && rec[0].grid; if (!g) return false; let n = 0; for (let r = 0; r < 5; r++) if (g[r].some(v => sv(v) === SCAT)) n++; return n === 2 && g[5].some(v => sv(v) === SCAT); }],
     // tier cards are measured on what was paid (tierSteps): base-game rounds for MEGA and EPIC, a Black Card buy that returns 50x its price for LEGENDARY
     mega: ['BASE', o => o.x >= 50 && o.x < 200 && !o.trig], epic: ['BASE', o => o.x >= 200 && o.x < 1000 && !o.trig], legendary: ['BLACK', o => o.x >= 50000 && o.x < P.cap],
   };
+  let dbgBlack = false;
   async function force(name) {
     if (S.busy) return null;
+    if (name === 'blackCard' && (Q.has('debug') || Q.has('seed'))) {   // fix round 4: a direct path (see playRoundUI), no seed search
+      const seed = nextSeed(), msg = document.querySelector('#debug .msg'); if (msg) msg.textContent = 'blackCard: direct (debug), seed ' + seed;
+      dbgBlack = true; try { await playRoundUI('BLACK', seed); } finally { dbgBlack = false; } return seed;
+    }
     const [mode, pred] = FORCE[name]; const f = findSeed(mode, pred, ['blackCard', 'yacht', 'legendary', 'mega', 'epic'].includes(name) ? 15000 : 5000);
     const msg = document.querySelector('#debug .msg');
     if (!f) { if (msg) msg.textContent = name + ': no seed found in budget'; return null; }
@@ -893,34 +1204,78 @@
   const RAIL = c => Math.min(22, Math.max(10, c * 0.16));
   const cabW = c => 6 * c + 2 * RAIL(c) + 12;
   const cabH = c => 4 * c + 2 * RAIL(c) + 0.56 * c + 0.6 * RAIL(c) + 10 + 12;
-  const bbH = c => RAIL(c) * 0.7 + 8 + Math.max(24, c * 0.3);
+  // fix round 1 (judge 55 item 2): the bonus bar hangs clear of the MAX WIN plaque (half the plaque hangs under the cabinet), so its gap is
+  // the plaque's lower half plus 5 px; rows: one on desktop and phone landscape (the bar shrinks its text to fit, fitBar), two in portrait
+  const PLQ = c => (Math.min(16, Math.max(11, c * 0.13)) * 1.25 + 4 + 7) / 2 + 5;
+  const BBF = c => Math.min(21, Math.max(13, c * 0.17));
+  let bbRows = 1;
+  const bbH = c => PLQ(c) + bbRows * (BBF(c) * 1.25 + 9) + (bbRows - 1) * 6;
   function layout() {
-    const st = $('#stage'), w = st.clientWidth, h = st.clientHeight;
+    const st = $('#stage');
     const portrait = window.matchMedia('(max-aspect-ratio: 4/5)').matches;
     const short = window.matchMedia('(max-height: 500px) and (min-aspect-ratio: 5/4)').matches;   // phone landscape: slab columns either side
     // desktop "cast" layout (Oz 2026-12-02, Sleigh Showdown reference): board centred at full height,
-    // one character full height each side tucked behind the cabinet edge, logo top-left, HUD over the bottom
+    // one character full height each side tucked behind the cabinet edge, logo top-left, HUD under the board
     const cast = !portrait && !short && innerWidth / innerHeight >= 1.25 && innerHeight > 500;
-    const app = $('#app'); app.classList.toggle('cast', cast);
+    const app = $('#app'); app.classList.toggle('cast', cast); app.classList.remove('nochars');
+    const w = st.clientWidth, h = st.clientHeight;
     const H = cast ? innerHeight : h, W = cast ? innerWidth : w;
-    const hudRes = cast ? Math.max(58, Math.min(86, H * 0.085)) : 0;   // room under the cabinet for the WIN read-out
-    const sideW = short ? Math.max(150, w * 0.34) : portrait ? 0 : cast ? Math.max(2 * 220, W * 0.33) : Math.max(220, w * 0.42);
-    const availW = W - (portrait ? 12 : 16) - sideW, availH = cast ? H - 10 - hudRes : h - (portrait ? Math.min(h * 0.2, innerHeight * 0.13) : 6);
-    let cell = cast ? 190 : 150;
-    while (cell > (short ? 28 : 36) && (cabW(cell) > availW || cabH(cell) + bbH(cell) > availH)) cell--;
+    bbRows = portrait ? 2 : 1;
+    // cast (item 9): the three HUD clusters sit together under the board, so the characters' feet stay clear; the band under the cabinet
+    // is the slab height (--big in the cast block of style.css) plus the bottom pad
+    const hudRes = cast ? Math.min(100, Math.max(64, H * 0.1)) + 20 : 0;
+    // phone landscape (item 4): the logo moved into the left slab column, so the board takes the stage height; the characters keep a
+    // small side each, and step out when keeping them would cost the board more than 12% of its size
+    const sideOf = noChars => short ? (noChars ? 0 : Math.max(128, w * 0.22)) : portrait ? 0 : cast ? Math.max(2 * 220, W * 0.38) : Math.max(220, w * 0.42);
+    const availH = cast ? H - 10 - hudRes : h - (portrait ? Math.min(h * 0.2, innerHeight * 0.13) : short ? 20 : 6);   // landscape: the corner caps stay on screen
+    const fit = sideW => { const availW = W - (portrait ? 12 : 16) - sideW; let c = cast ? 190 : 150;
+      while (c > (short ? 28 : 36) && (cabW(c) > availW || cabH(c) + bbH(c) > availH)) c--; return c; };
+    let cell = fit(sideOf(false));
+    if (short) { const c2 = fit(sideOf(true)); if (c2 > cell * 1.12 || (w - cabW(cell)) / 2 < 64) { cell = c2; app.classList.add('nochars'); } }
     document.documentElement.style.setProperty('--cell', cell + 'px'); CELL = cell;
     document.documentElement.style.setProperty('--machW', Math.round(cabW(cell)) + 'px');
+    document.documentElement.style.setProperty('--bbGap', Math.round(PLQ(cell)) + 'px');
     if (cast) {
       const gap = (W - cabW(cell)) / 2, tuck = Math.min(46, gap * 0.14);
-      const logoB = $('#top').getBoundingClientRect().bottom;   // sign plus the venue line when a bonus venue shows it
       const set = (k, v) => document.documentElement.style.setProperty(k, Math.round(v) + 'px');
       set('--castW', gap + tuck);                                       // each character's box: the side gap plus a tuck behind the cabinet
-      set('--logoW', gap - 30);                                         // the logo never reaches the cabinet
+      set('--logoW', gap - 32);                                        // the logo fills its corner, never reaching the cabinet
+      fitText($('#venueName'), $('#top'), 10);
+      const logoB = $('#top').getBoundingClientRect().bottom;   // sign plus the venue line when a bonus venue shows it
       set('--nateH', Math.min(H * 0.9, H - logoB - 16));                 // Nate stands under the logo
       set('--hostH', H * 0.93);
     }
+    fitAll();
     placeCues();
   }
+  // shrink-to-fit (fix round 1, items 2 and 9): a one-line text that would overflow its box shrinks its font (never below min px)
+  function fitText(el, box, min = 9) {
+    if (!el || !box) return; el.style.fontSize = '';
+    if (!el.offsetWidth) return;
+    const cs = getComputedStyle(box), avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    let fs = parseFloat(getComputedStyle(el).fontSize);
+    for (let i = 0; i < 10 && el.scrollWidth > avail + 0.5 && fs > min; i++) { fs = Math.max(min, Math.floor(fs * avail / el.scrollWidth * 10) / 10 - 0.2); el.style.fontSize = fs + 'px'; }
+  }
+  // the bonus bar stays one row where it can: its text shrinks to fit the cabinet width, down to 10 px, then it may wrap
+  function fitBar() {
+    const bar = $('#bonusbar'); if (!bar || !bar.classList.contains('on')) return;
+    bar.style.fontSize = ''; bar.style.flexWrap = bbRows > 1 ? 'wrap' : 'nowrap'; if (bbRows > 1) return;   // portrait keeps room for two rows at full size
+    const sp = [...bar.children].filter(s => s.offsetWidth), gap = parseFloat(getComputedStyle(bar).columnGap) || 8, avail = bar.clientWidth;
+    const need = () => sp.reduce((a, s) => a + s.offsetWidth, 0) + gap * Math.max(0, sp.length - 1);
+    let fs = parseFloat(getComputedStyle(bar).fontSize);
+    for (let i = 0; i < 6 && need() > avail + 0.5 && fs > 10; i++) { fs = Math.max(10, Math.floor(fs * avail / need() * 10) / 10 - 0.2); bar.style.fontSize = fs + 'px'; }
+    if (need() > avail + 0.5) bar.style.flexWrap = 'wrap';
+  }
+  function fitAll() { for (const id of ['win', 'balance', 'bet']) { const e = document.getElementById(id); if (e) fitText(e, e.closest('.val'), 10); }
+    const c = $('#cost'); if (c) fitText(c, c.closest('.bv'), 8);
+    if (!$('#app').classList.contains('cast')) fitText($('#venueName'), $('#top'), 9);
+    fitBar(); fitTags(); }
+  // refit whenever a read-out's text changes (the WIN counts up mid-bonus, the bar's counters tick)
+  let fitQ = 0;
+  const fitSoon = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; fitAll(); }); };
+  new MutationObserver(fitSoon).observe($('#hud'), { childList: true, characterData: true, subtree: true });
+  new MutationObserver(fitSoon).observe($('#bonusbar'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { fitSoon(); if ($('#app').classList.contains('cast')) requestAnimationFrame(layout); }).observe($('#venueName'), { childList: true, characterData: true, subtree: true });
   // the glint sits on the hostess's glass and the ring on Nate's pointing hand (fractions of each still)
   const CUE_AT = () => AS.has('nate') ? { hostess: ['.glint', 0.90, 0.22], nate: ['.point-ring', 0.74, 0.17] } : { hostess: ['.glint', 0.88, 0.25], nate: ['.point-ring', 0.70, 0.32] };
   function placeCues() {
@@ -937,17 +1292,24 @@
   const MODE_RULE = {
     BASE: 'The night as it comes. Every feature in the game can land.',
     HYPE: 'Base game with the bonus 5x as likely.',
-    VIP: 'One spin with a guaranteed base special. No scatters land.',
+    VIP: 'One spin with a guaranteed base special. No scatters land. Always pays at least 6x your bet.',
     GUEST: 'A sealed envelope reveals one venue bonus at random.',
     BEACH: 'Buys the Beach bonus: WRISTBANDS, 10 spins.',
     WAREHOUSE: 'Buys the Warehouse bonus: BASS DROP, 10 spins.',
     VOLTA: 'Buys the VOLTA bonus: STROBE, 10 spins.',
-    BLACK: 'One spin with a guaranteed Neon Multiplier Wild of x100 or more plus a Salt Shaker.',
+    BLACK: 'One spin with a guaranteed x100 Neon Multiplier Wild on reels 1 to 3 plus a Salt Shaker on a premium. Always pays at least 100x your bet.',
+  };
+  // the rules page only (the bonus intro cards keep the short VENUE_INFO line)
+  const VENUE_RULE = {
+    Beach: 'Cash wristbands worth 0.5x to 50x your bet stick where they land. Nate collects every one at the end of every spin.',
+    Warehouse: 'The Bass multiplier starts at x3 and multiplies every win in the bonus. Every drop moves it up one rung (x4, x5, x10, x15 and on up to x250). It never resets.',
+    VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2 or reel 3 and that reel turns WILD for the rest of the bonus.',
+    Yacht: 'Bass Drop (from x2) and Strobe together, and the Black Card lands more often.',
   };
   const SPECIAL_RULE = [
     ['BOUNCER', 'Throws every card symbol (A, K, Q, J, 10) off the board; the gaps refill from above.', 'sym-bouncer'],
     ['GLOWSTICK', 'Mystery: every Glowstick reveals as the same random pay symbol.', 'sym-glowstick'],
-    ['SALT SHAKER', 'Every copy of one random pay symbol turns WILD.', 'sym-salt'],
+    ['SALT SHAKER', 'Picks a random pay symbol that shows 3 or more times, and every copy of it turns WILD. In BLACK CARD it picks a premium.', 'sym-salt'],
     ['LASER', 'A whole row turns WILD.', 'sym-laser'],
     ['CHAMPAGNE SPRAY', 'A 2x2 block of WILDs; the golden spray makes it 3x3.', 'sym-spray'],
     ['NEON MULTIPLIER WILD', 'A WILD with a multiplier from x2 to x250. Multipliers on one way add together.'],
@@ -960,7 +1322,7 @@
     const split = (P.cal && P.cal.guest && P.cal.guest.split) || null;
     const guestOdds = split ? ` Odds: Beach ${(split[0] * 100).toFixed(0)}%, Warehouse ${(split[1] * 100).toFixed(0)}%, VOLTA ${(split[2] * 100).toFixed(0)}%.` : '';
     const modes = E.MODES.map(m => `<tr><td><b>${MODE_INFO[m][0]}</b></td><td class="num">${P.cfg.prices[m].toLocaleString('en-US')}x</td><td>${MODE_RULE[m]}${m === 'GUEST' ? guestOdds : ''}</td></tr>`).join('');
-    const venues = ['Beach', 'Warehouse', 'VOLTA', 'Yacht'].map((v, i) => `<tr><td class="num">${i + 3}</td><td><b>${VENUE_INFO[v][0]}</b><br><small>${VENUE_INFO[v][1]}</small></td><td>${VENUE_INFO[v][2]}</td></tr>`).join('');
+    const venues = ['Beach', 'Warehouse', 'VOLTA', 'Yacht'].map((v, i) => `<tr><td class="num">${i + 3}</td><td><b>${VENUE_INFO[v][0]}</b><br><small>${VENUE_INFO[v][1]}</small></td><td>${VENUE_RULE[v] || VENUE_INFO[v][2]}</td></tr>`).join('');
     return `<h2>PAYTABLE</h2>
       <p class="note">Pays in x your total bet, per way. At your bet of ${fmt(bet())}, 1x = ${fmt(bet())}.</p>
       <table class="pt"><thead><tr><th>Symbol</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead><tbody>${rows}</tbody></table>
@@ -969,7 +1331,7 @@
       <h2>HOW IT PAYS</h2>
       <p>6 reels, 4 rows, 4,096 ways. A way pays left to right from reel 1 on 3 to 6 adjacent reels. Winning symbols pop, the rest fall and new ones drop in (a tumble), until no win is left.</p>
       <h2>THE DROP</h2>
-      <p>Every tumble in a spin is one step of the build: HATS, FILTER, SNARE. The 4th tumble is the DROP: that win and every later win in the same spin is multiplied by the drop multiplier (x2 to x250). The meter resets every spin.</p>
+      <p>Every win in a row in one spin is one step of the build: HATS, FILTER, SNARE. The 4th win in a row is the DROP: that win and every later win in the same spin is multiplied by the drop multiplier (x2 to x250). An ENCORE carries on the same meter. The meter resets every spin. In the Warehouse and the Yacht the Bass multiplier takes its place.</p>
       <h2>SPECIALS</h2>
       <p class="note">They fire on the landed board before wins count, in this order.</p>
       <ul class="sp">${SPECIAL_RULE.map(([t, d, a]) => `<li>${a && AS.has(a) ? `<img class="sp-ic" src="${AS.url(a)}" alt="">` : ''}<b>${t}</b> ${d}</li>`).join('')}</ul>
@@ -980,9 +1342,9 @@
       <p>10 free spins each. 3 VIP PASSES in a bonus add 5 spins. 4 or more in Beach, Warehouse or VOLTA move the party up one venue (spins left are kept); in the Yacht they add 5 spins. The Yacht is never sold: it comes only from 6 VIP PASSES or an upgrade.</p>
       <h2>BET MODES</h2>
       <table class="mt"><thead><tr><th>Mode</th><th>Price</th><th>What it does</th></tr></thead><tbody>${modes}</tbody></table>
-      <p class="note">Price is in x your bet. Bought bonuses and lottery-style modes play real spins.</p>
+      <p class="note">Price is in x your bet. Bought bonuses and one-spin modes play real spins on the same paytable.</p>
       <h2>RTP AND MAX WIN</h2>
-      <p><b>RTP 97.80%</b> in every mode. <b>Max win ${cap}x</b> your bet: a round that reaches it pays exactly ${cap}x and ends.</p>
+      <p><b>RTP 97.80%</b> in every mode. <b>Max win ${cap}x</b> your bet: a round that reaches it pays exactly ${cap}x and ends. A round's total win is rounded down to 0.01x your bet.</p>
       <h2>DISCLAIMER</h2>
       <p>Malfunction voids all wins and plays. A consistent internet connection is required. In the event of a disconnection, reload the game to finish any uncompleted rounds. The expected return is calculated over many plays. The game display is not representative of any physical device and is for illustrative purposes only. Winnings are settled according to the amount received from the Remote Game Server and not from events within the web browser. TM and &copy; 2026 Engine.</p>`;
   }
@@ -1063,24 +1425,54 @@
   $('#modeMenu').addEventListener('click', e => { if (e.target.id === 'modeMenu') { $('#modeMenu').classList.remove('on'); lockInput(300); } });
 
   // test hook
-  window.AH = { S, setCell: (r, h, v) => setCell(r, h, v), syms: { WILD, SCAT, BAND },   // setCell: QA only (paint one board cell)
+  window.AH = { S, setCell: (r, h, v) => setCell(r, h, v), syms: { WILD, SCAT, BAND }, symQA: (v, ev) => symQA(v, ev),   // setCell, symQA: QA only (paint one board cell; one symbol's idle / land / win)
     get busy() { return S.busy; }, get E() { return E; }, get P() { return P; }, openInfo, spin: () => playRoundUI(S.mode), play: (m, seed) => playRoundUI(m, seed), force, setMode: m => { S.mode = m; hud(); },
-    findSeed: (m, k) => findSeed(m, FORCE[k][1]), get teaseHits() { return teaseHits; }, bigWin: x => bigWin(x), react, assets: AS, autoStart: 0 };
+    findSeed: (m, k) => findSeed(m, FORCE[k][1]), get teaseHits() { return teaseHits; }, bigWin: x => bigWin(x), react, assets: AS, autoStart: 0,
+    banner: (t, s, ms, cls, icon) => banner(t, s, ms, cls, icon),   // fix round 4: QA (sizes.js shows the longest neon banner at every size)
+    wildReels: rs => { document.querySelectorAll('.wreel, .wreelTag').forEach(e => e.remove()); rs.forEach(addWildReel); } };   // fix round 5: QA (sizes.js forces adjacent wild reels)
+
+  // ---------- fix round 2 (lobby checklist row 18): the splash. A load bar until the game is ready, then CONTINUE. It shows on the public page;
+  // "Don't show again" (localStorage) skips it, and QA URLs (?debug, ?seed, ?nosplash) skip it unless ?splash asks for it. AH.ready is set when the
+  // game is ready, as before; AH.splashUp says the splash still covers it, AH.continue() closes it. ----------
+  const SPLASH_KEY = 'afterhours.nosplash', SP = $('#splash');
+  const splashWanted = Q.has('splash') || (store.get(SPLASH_KEY) !== '1' && !['debug', 'seed', 'nosplash'].some(k => Q.has(k)));
+  if (SP && splashWanted) SP.classList.add('on');
+  const spOn = () => !!SP && SP.classList.contains('on');
+  function splashProg(f) { const i = spOn() && SP.querySelector('.spbar i'); if (i) i.style.width = Math.round(Math.min(1, f) * 100) + '%'; }
+  function splashArt() {
+    if (!spOn()) return;
+    if (AS.url('bg-rooftop')) SP.querySelector('.spbg').style.backgroundImage = `url("${AS.url('bg-rooftop')}")`;
+    SP.querySelectorAll('img[data-sp]').forEach(i => { const u = AS.url(i.dataset.sp); if (u) i.src = u; else i.remove(); });
+    if (AS.has('logo')) SP.querySelector('.splogo').innerHTML = `<img src="${AS.url('logo')}" alt="AFTERHOURS">`;
+  }
+  function splashReady() { if (!spOn()) return; splashProg(1); SP.classList.add('ready'); SP.querySelector('.spbar span').textContent = 'READY';
+    const go = SP.querySelector('.go'); go.disabled = false; try { go.focus({ preventScroll: true }); } catch (e) {} }
+  function splashClose() { if (!spOn() || !SP.classList.contains('ready') || SP.classList.contains('out')) return; lockInput(600); SP.classList.add('out');
+    try { AU.logo && AU.logo(); } catch (e) {}   // fix round 4: the logo sting (the motif shared with the trigger and the tier stings)
+    setTimeout(() => SP.classList.remove('on', 'out'), 460); }
+  if (SP) {
+    SP.querySelector('.go').addEventListener('click', e => { e.stopPropagation(); splashClose(); });
+    const cb = SP.querySelector('.spskip input'); cb.checked = store.get(SPLASH_KEY) === '1'; cb.addEventListener('change', () => store.set(SPLASH_KEY, cb.checked ? '1' : '0'));
+  }
+  Object.defineProperty(window.AH, 'splashUp', { get: spOn }); window.AH.continue = splashClose;
 
   (async () => {
     await AS.ready;
+    splashArt(); splashProg(0.1);
     document.querySelectorAll('img[data-asset]').forEach(i => { i.addEventListener('load', () => placeCues()); i.src = AS.url(i.dataset.asset); });
     if (AS.has('logo')) { const l = $('.logo'); l.classList.add('img'); l.innerHTML = `<img src="${AS.url('logo')}" alt="AFTERHOURS">`; }
     setVenue('Rooftop');
     // decode every symbol and the first scene first, so nothing is blank on the first boards (phone shot 2026-12-01)
     const SYMS = [...ART.map(n => 'sym-' + n), 'sym-wild', 'sym-scatter', 'sym-band', 'sym-glowstick', 'sym-blackcard', 'sym-model-open', 'sym-model-glass', 'sym-champagne-base', 'sym-champagne-spoon'];
-    await AS.preload([...SYMS, 'bg-rooftop', 'nate', 'hostess', 'logo']);
-    try { await loadEngine(); } catch (e) { $('#loading').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; console.error(e); return; }
+    const FIRST = [...SYMS, 'bg-rooftop', 'nate', 'hostess', 'logo', 'tier-drop', 'splash-bouncer']; let got = 0;   // fix round 2: + splash art, one tick of the load bar each (Olly 2026-12-03: the Guest List envelope decodes right after, with the other bonus art)
+    await Promise.all(FIRST.map(n => AS.preload([n]).then(() => splashProg(0.1 + 0.65 * (++got / FIRST.length)))));
+    try { await loadEngine(); } catch (e) { $('#loading').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; if (spOn()) SP.querySelector('.spbar span').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; console.error(e); return; }
+    splashProg(0.92);
     initBoard(); layout(); hud(); resetMeter(null);
     mountRigs();
     if (Q.has('debug')) { document.documentElement.classList.add('dbg'); buildDebug(); }
     $('#loading').classList.add('gone');
-    window.AH.ready = true;
+    window.AH.ready = true; splashReady();
     // the rest (venue backgrounds, tier words, titles, special icons) decode in the background
     AS.preload(Object.keys(AS.MAP || {}).filter(n => n !== 'font' && AS.has(n) && !SYMS.includes(n)));
   })();
