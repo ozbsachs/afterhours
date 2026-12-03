@@ -2,24 +2,34 @@ nate.png
 size: 1024, 2048
 filter: Linear, Linear
 arm_l
-bounds: 714, 2, 99, 301
-elbow_cap
-bounds: 2, 990, 41, 74
+bounds: 636, 2, 112, 443
 fore_r
-bounds: 815, 2, 176, 206
+bounds: 661, 592, 171, 206
 fore_r_fist
-bounds: 2, 793, 164, 195
+bounds: 834, 592, 159, 195
 fore_r_point
-bounds: 706, 793, 298, 125
+bounds: 2, 592, 294, 292
 head
-bounds: 168, 793, 133, 191
+bounds: 2, 886, 133, 191
 head_blink
-bounds: 303, 793, 133, 190
+bounds: 137, 886, 133, 190
 head_grin
-bounds: 438, 793, 133, 190
+bounds: 272, 886, 133, 190
 head_shades
-bounds: 573, 793, 131, 188
-legs
-bounds: 2, 2, 363, 789
+bounds: 407, 886, 131, 188
+leg_l
+bounds: 192, 2, 182, 553
+leg_r
+bounds: 2, 2, 188, 588
+pelvis
+bounds: 298, 592, 242, 247
+sleeve_l
+bounds: 776, 886, 61, 167
+sleeve_r
+bounds: 540, 886, 121, 188
 torso
-bounds: 367, 2, 345, 446
+bounds: 376, 2, 258, 453
+upper_r
+bounds: 542, 592, 117, 235
+upper_r_short
+bounds: 663, 886, 111, 185

@@ -5,7 +5,7 @@
 //   AHRig.play('nate', 'cheer');     idle | cheer | point | toast | bigwin   (point takes a hold in ms: play('nate','point',1800))
 // If PixiJS or a rig fails to load, mount() puts the still (assets/<who>.png) in the box instead and play() does nothing.
 // The canvas overhangs the box (sides and top) so a pointing arm or a raised glass is never clipped; it never takes clicks.
-// Rig sources: rigby2d work files (not shipped).
+// Rig sources: rigby-projects/afterhours-nate and afterhours-hostess (layers, build.py, .rigby work files).
 const BASE = new URL('..', import.meta.url).href;   // build/proto/
 const RIG_H = 1200;                                  // both rigs share their still's canvas: 1200 high, origin = bottom centre
 const RIG_W = { nate: 418, hostess: 441 };
