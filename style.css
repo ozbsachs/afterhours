@@ -295,7 +295,7 @@ html.dbg .sym .lbl.dbg { display: block; }
 @keyframes pressPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
 #scene .scn-char { position: absolute; right: 100%; bottom: -14vh; height: 50vh; width: auto; margin-right: -40px; pointer-events: none; filter: drop-shadow(0 0 14px rgb(var(--mag-rgb) / 0.35)); transform-origin: 50% 100%; animation: breathe 4.8s ease-in-out infinite; }
 #scene .total { font-family: var(--display); font-size: clamp(44px, 10vmin, 104px); line-height: 1.05; color: var(--gold); text-shadow: 0 0 16px rgb(var(--gold-rgb) / 0.75), 0 4px 0 var(--night); font-variant-numeric: tabular-nums; }
-#scene .totx { font-size: 15px; letter-spacing: 1px; opacity: 0.85; }
+#scene .totx { font-size: 15px; letter-spacing: 1px; opacity: 0.85; min-height: 1.4em; }   /* review round 4: room kept while the line waits for the count */
 #scene .stats { display: flex; gap: 12px; margin-top: 8px; }
 /* the bonus tier lives inside the end card (one celebration) */
 #scene .etier { min-height: 0; line-height: 0; }

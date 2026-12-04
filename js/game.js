@@ -911,7 +911,7 @@
     const p = scene('end', `<div class="how">${name} &middot; ${bonus}</div>
       ${AS.has('title-partysover') ? `<img class="title" src="${AS.url('title-partysover')}" alt="PARTY'S OVER">` : `<div class="title txt">PARTY'S OVER</div>`}
       <div class="etier"></div><div class="efx"></div>
-      <div class="total"></div><div class="totx">${paid > 3 ? (+(bonusWin / paid).toFixed(2)).toLocaleString('en-US') + 'x the buy price' : (+bonusWin.toFixed(2)).toLocaleString('en-US') + 'x your bet'}</div>
+      <div class="total"></div><div class="totx"></div>
       <div class="stats"><div><small>SPINS PLAYED</small><b>${played}</b></div><div><small>BEST SPIN</small><b>${xb(best)}</b></div></div>
       <button class="press">BACK TO THE ROOFTOP</button>`,
       { auto: 2200 + Math.min(4000, 1200 + bonusWin * 6) + 3200, bg: venueBg(venue),
@@ -932,7 +932,10 @@
     };
     S.endTiers = [];
     cnt = counter($('#scene .total'), bonusWin, Math.min(4000, 1200 + bonusWin * 6), undefined, showTier);
-    cnt.promise.then(() => { const t = $('#scene .total'); if (t) t.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380 }); });
+    // review round 4: the "x your bet / x the buy price" line lands with the count (as on the tier card), never ahead of it
+    const totx = paid > 3 ? (+(bonusWin / paid).toFixed(2)).toLocaleString('en-US') + 'x the buy price' : (+bonusWin.toFixed(2)).toLocaleString('en-US') + 'x your bet';
+    cnt.promise.then(() => { const t = $('#scene .total'), tx = $('#scene .totx'); if (tx) { tx.textContent = totx; tx.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); }
+      if (t) t.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380 }); });
     await p;
   }
   // fix round 1 (judge 55 item 1): the bonus board never stays on the rooftop reels. The base board from before the bonus is kept
@@ -1139,7 +1142,9 @@
     const show = i => {
       if (i <= cur) return; cur = i; const t = steps[i]; ov.dataset.t = t[1];
       word.innerHTML = AS.has(t[3]) ? img(t[3], t[2]) : `<span class="w1">${t[1]}</span><span class="w2">WIN</span>`;
-      word.animate([{ transform: 'scale(0.2) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1.22) rotate(2deg)', opacity: 1, offset: 0.55 }, { transform: 'scale(0.96) rotate(0deg)', offset: 0.8 }, { transform: 'scale(1)', opacity: 1 }], { duration: 560, easing: 'ease-out' });
+      // review round 4: on narrow screens the 1.22 peak pushed the word past both window edges; the peak is capped so it stays 8 px inside
+      const ww = Math.max(0, ...[...word.children].map(c => c.getBoundingClientRect().width)), pk = ww > 0 ? Math.max(1.02, Math.min(1.22, (innerWidth - 16) / ww)) : 1.22;
+      word.animate([{ transform: 'scale(0.2) rotate(-6deg)', opacity: 0 }, { transform: `scale(${pk.toFixed(3)}) rotate(2deg)`, opacity: 1, offset: 0.55 }, { transform: 'scale(0.96) rotate(0deg)', offset: 0.8 }, { transform: 'scale(1)', opacity: 1 }], { duration: 560, easing: 'ease-out' });
       flash(t[1] === 'MAX' ? 'var(--gold)' : 'var(--mag)', 420, 0.22); AU.tier(t[1]); confetti(tfx, Math.min(46, 20 + i * 8)); react('hostess', 'bigwin'); react('nate', 'cheer');
       ov.querySelector('.tbody').animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(5px,-5px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(0,0)' }], { duration: 360, easing: 'linear' });
     };
