@@ -1130,3 +1130,47 @@ html.ah-bouncing #app .char.nate { opacity: 0; transition: none; }
 .cell.act .sym.wild .wpc .wc-crown { animation: ysCrown var(--winT, 1.1s) ease-out both; animation-delay: 0.5s !important; }
 @keyframes ysCrown { 0% { transform: none; } 30% { transform: translateY(-9%) rotate(-6deg) scale(1.06); } 55% { transform: translateY(2%) rotate(3deg); } 78% { transform: translateY(-1%) rotate(-1deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sym.wild .wpc .wp, .cell.act .sym .pc, .cell.act .sym .pc * { animation: none !important; } }
+
+/* polish-away 2026-12-03 (s7 line 5, frames measured at 320 ms): below about 1300 px the premium idles read still in 7 to 13 of 15 frame pairs,
+   because the part moves are a fraction of a pixel on a small cell. --amp (js layout: 160 / cell, 1 to 2.6) scales each idle part move so the pixel
+   travel on a phone or laptop cell matches the desktop one. Same parts, same beats, same clocks; at 160 px cells and up only the band sway changes. */
+.p-wristbands .bandtop { animation-name: ahBandIdle; }
+/* the small sway between beats gets a pixel floor (it was half a pixel on every size, so the band sat still for 2 s of each 4.2 s loop) */
+@keyframes ahBandIdle { 0%, 100% { transform: translateY(max(0.4%, 1.1px)) rotate(calc(var(--amp, 1) * 0.45deg)); } 25% { transform: translateY(min(-0.4%, -1.1px)) rotate(calc(var(--amp, 1) * -0.45deg)); }
+  50% { transform: translateY(max(0.3%, 0.9px)) rotate(calc(var(--amp, 1) * 0.3deg)); } 60% { transform: translateY(calc(var(--amp, 1) * -2.2%)) rotate(calc(var(--amp, 1) * -1.6deg)); }
+  70% { transform: translateY(calc(var(--amp, 1) * -0.6%)) rotate(calc(var(--amp, 1) * 0.7deg)); } 78% { transform: translateY(calc(var(--amp, 1) * -0.2%)) rotate(calc(var(--amp, 1) * -0.3deg)); }
+  88% { transform: translateY(max(0.4%, 1.1px)) rotate(calc(var(--amp, 1) * 0.45deg)); } }
+.p-salt .spoon { animation-name: ahSpoonIdle; }
+@keyframes ahSpoonIdle { 0%, 100% { transform: rotate(calc(var(--amp, 1) * 0.6deg)); } 25% { transform: rotate(calc(var(--amp, 1) * -0.6deg)); } 50% { transform: rotate(calc(var(--amp, 1) * 0.5deg)); }
+  62% { transform: rotate(calc(var(--amp, 1) * -3.2deg)); } 72% { transform: rotate(calc(var(--amp, 1) * 0.9deg)); } 82% { transform: rotate(calc(var(--amp, 1) * -0.5deg)); } }
+.p-shades .lensL, .p-shades .lensR { animation-name: ahLensDrift; }
+@keyframes ahLensDrift { from { transform: translate(calc(var(--amp, 1) * -1.6%), calc(var(--amp, 1) * 0.4%)); filter: brightness(1); }
+  to { transform: translate(calc(var(--amp, 1) * 1.6%), calc(var(--amp, 1) * -0.4%)); filter: brightness(1.12) saturate(1.1); } }
+.p-model .pc { animation-name: ahMdlTilt; }
+@keyframes ahMdlTilt { from { transform: rotate(calc(var(--amp, 1) * -0.8deg)); } to { transform: rotate(calc(var(--amp, 1) * 0.8deg)); } }
+/* polish-away (s7 line 19): the WILD REEL tag announces the reel, then fades (js addWildReel) */
+.wreelTag { transition: opacity 0.4s ease-in; } .wreelTag.out { opacity: 0; }
+/* polish-away (s7 line 13): landscape at 1100 px wide and under (phone landscape, tablet landscape) hid Nate on the bonus intro, so the intro had
+   no character there. He now stands at the left edge, feet near the bottom on a floor glow in the venue colour; the text block keeps clear of him
+   by padding both sides by his width (so it stays centred). sizes.js checks the character is on the intro and off the text block. */
+@media (max-width: 1100px) and (min-aspect-ratio: 5/4) {
+  #scene.intro .sbody { --chh: min(84vh, 620px); --chw: calc(var(--chh) * 0.35); box-sizing: border-box; width: 100%; max-width: none; align-self: stretch; justify-content: center;
+    padding-left: calc(var(--chw) + 18px); padding-right: calc(var(--chw) + 18px); }
+  #scene.intro .title { max-width: 100%; }
+  #scene.intro .scn-char { display: block; position: absolute; left: max(6px, env(safe-area-inset-left)); right: auto; top: auto; bottom: 2vh; height: var(--chh); width: auto; margin: 0;
+    padding-bottom: 6px; background: radial-gradient(ellipse 46% 7px at 50% calc(100% - 4px), color-mix(in srgb, var(--accent) 80%, transparent), transparent) no-repeat;
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 45%, transparent)); }
+}
+/* polish-away (clean-art rule, s7 line 5): every WILD piece (crown, W, I, L, D, swoosh, sparkles) carried its own drop shadow, cut square by its
+   clip-path, so as the letters rocked the shadow edges showed as dark slits and steps between them (review/polish-away/sheets/desk1440-wild-zoom.png).
+   The shadow now sits once on the whole WILD (the .wpc group) and the pieces draw without one; the win sweep keeps its brightness only. */
+.sym.art .wpc > img.wp { filter: none; }
+.sym.art .wpc { filter: drop-shadow(0 3px 4px rgb(var(--night-rgb) / 0.6)); }
+.cell.act .sym.wild .wpc .wl { animation-name: ahWlSweep; }
+@keyframes ahWlSweep { 0% { transform: none; filter: none; } 14% { transform: translateY(2%) scale(0.97); }
+  36% { transform: translateY(-4%) scale(1.06) rotate(calc(var(--a) * -2.5deg)); filter: brightness(1.3); }
+  60% { transform: translateY(1%) scale(0.98); filter: brightness(1.1); } 80% { transform: translateY(-0.6%); } 100% { transform: none; filter: none; } }
+/* polish-away (s7 line 19): on big screens the intro block is scaled up (1.34 at 1920x1080), and Nate's shoes went 8 px under the window bottom;
+   he stands a little higher in the scaled cases so his feet stay on screen (sizes.js now checks the intro character on all four sides) */
+@media (min-width: 1700px) and (min-height: 1000px) { #scene .scn-char { bottom: -11vh; } }
+@media (min-width: 2300px) and (min-height: 1300px) { #scene .scn-char { bottom: -9vh; } }

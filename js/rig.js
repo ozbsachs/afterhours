@@ -30,6 +30,27 @@ async function getRuntime() {
   return runtime;
 }
 
+// 70-rigby-pixi-stale-triangles: rigby2d-pixi 0.6.1 merges neighbouring slots that share texture, blend and colour into one batched
+// PixiJS mesh and rewrites that mesh's buffers every update. When an attachment swap leaves the merged mesh with the same vertex and
+// index counts but different triangles, PixiJS 8 keeps its old packed indices (it re-packs a batched mesh only when the counts change),
+// so the new vertices are drawn with the old triangles: a hatch of one part's texture across another. After every update this guard
+// hashes each mesh's indices and, when they changed, marks the render group for a rebuild so the next render packs them again.
+// Our code only; the vendor file is untouched. window.__ahNoRigGuard = true turns it off (QA before/after only).
+function guardIndices(sk) {
+  const up = sk.update;
+  sk.update = function (dt) {
+    const r = up.call(this, dt);
+    if (!window.__ahNoRigGuard) for (const m of this._view.children) {
+      const ix = m.geometry && m.geometry.indices; if (!ix) continue;
+      let h = ix.length | 0; for (let i = 0; i < ix.length; i++) h = (Math.imul(h, 31) + ix[i]) | 0;
+      if (m.__ahIx !== undefined && m.__ahIx !== h) { const g = m.parentRenderGroup || m.renderGroup; if (g) g.structureDidChange = true; }
+      m.__ahIx = h;
+    }
+    return r;
+  };
+  return sk;
+}
+
 const chars = {};
 let speed = 1;
 // 66-preload-rigs: start the download early (PixiJS, the runtime, the rig json and atlas); mount() reuses it. A failed load is forgotten.
@@ -65,7 +86,7 @@ async function mount(el, who) {
     await app.init({ canvas, backgroundAlpha: 0, antialias: true, width: 8, height: 8, preference: 'webgl', resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true });
     app.renderer.background.alpha = 0;
     const data = await preload(who);
-    const sk = new RigbySkeleton(data, { animation: 'idle', loop: true, ticker: app.ticker });
+    const sk = guardIndices(new RigbySkeleton(data, { animation: 'idle', loop: true, ticker: app.ticker }));
     app.stage.addChild(sk);
     const c = chars[who] = { el, app, sk, canvas, names: data.animationNames, durs: Object.fromEntries(data.skeleton.animations.map(a => [a.name, a.duration])), until: 0, rank: 0, timer: 0, key: '' };
     const ro = new ResizeObserver(() => { c.key = ''; }); ro.observe(el); c.ro = ro;

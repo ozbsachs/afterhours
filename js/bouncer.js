@@ -32,6 +32,24 @@ async function preload() {
   return loadP;
 }
 
+// 70-rigby-pixi-stale-triangles: every pose change swaps attachments inside one merged, batched PixiJS mesh; when the swap keeps the
+// vertex and index counts, PixiJS 8 keeps the old packed indices and draws stale triangles. Same guard as js/rig.js guardIndices: hash
+// each mesh's indices after every update and mark the render group for a rebuild when they change. window.__ahNoRigGuard = true: off (QA).
+function guardIndices(s) {
+  const up = s.update;
+  s.update = function (dt) {
+    const r = up.call(this, dt);
+    if (!window.__ahNoRigGuard) for (const m of this._view.children) {
+      const ix = m.geometry && m.geometry.indices; if (!ix) continue;
+      let h = ix.length | 0; for (let i = 0; i < ix.length; i++) h = (Math.imul(h, 31) + ix[i]) | 0;
+      if (m.__ahIx !== undefined && m.__ahIx !== h) { const g = m.parentRenderGroup || m.renderGroup; if (g) g.structureDidChange = true; }
+      m.__ahIx = h;
+    }
+    return r;
+  };
+  return s;
+}
+
 // one app, built once: warm() on the loading screen and a play() right after it can both ask for it, so the second waits on the first
 let appP = null;
 function ensureApp() { if (!appP) appP = buildApp().catch(e => { appP = null; app = null; throw e; }); return appP; }
@@ -44,7 +62,7 @@ async function buildApp() {
   await app.init({ canvas, backgroundAlpha: 0, antialias: true, width: innerWidth, height: innerHeight, preference: 'webgl', resolution: Math.min(devicePixelRatio || 1, 2), autoDensity: true, autoStart: false });
   app.renderer.background.alpha = 0;
   wrap = new PIXI.Container();
-  sk = new RigbySkeleton(rig, { animation: 'cross', loop: true, autoUpdate: false });
+  sk = guardIndices(new RigbySkeleton(rig, { animation: 'cross', loop: true, autoUpdate: false }));
   sk.position.set(-(CAN.HIPX - CAN.W / 2), -(CAN.FEET - CAN.H));   // rig canvas (HIPX, FEET) on the wrap's origin
   wrap.addChild(sk);
   fx = new PIXI.Graphics(); fx.blendMode = 'add';
@@ -317,5 +335,5 @@ function probe(t) {
   } catch (e) { P.err = String(e); }
 }
 
-window.AHBouncer = { BACK, FWD, preload, warm, get warmed() { return warmed; }, play, skip, prepare, seek, clear, posePreview, get timeline() { return cur && cur.tl; }, CAN };
+window.AHBouncer = { BACK, FWD, preload, warm, get warmed() { return warmed; }, play, skip, prepare, seek, clear, posePreview, get timeline() { return cur && cur.tl; }, get rt() { return app && { app, sk }; }, CAN };   // rt: QA only (70-rigby-pixi-stale-triangles)
 export default window.AHBouncer;

@@ -691,10 +691,15 @@
   }
 
   // ---------- wild reels and lit cells (VOLTA / Yacht) ----------
-  function addWildReel(r) { if (!WREELS.has(r)) { WREELS.add(r); for (let h = 0; h < H; h++) if (cells[r] && cells[r][h]) setCell(r, h, G[r][h]); }
+  // polish-away (s7 line 19): the WILD REEL tag sat over the crown and top of the reel's first WILD for the rest of the bonus. It now announces the
+  // reel (shown when the reel turns, about 2.6 s, then fades); the lit reel itself and the bar's WILD REELS count carry it after that.
+  function addWildReel(r) { const fresh = !WREELS.has(r);
+    if (fresh) { WREELS.add(r); for (let h = 0; h < H; h++) if (cells[r] && cells[r][h]) setCell(r, h, G[r][h]); }
     if (document.getElementById('wr' + r)) return;
     const d = document.createElement('div'); d.className = 'wreel'; d.id = 'wr' + r; d.style.left = `calc(var(--cell) * ${r})`; $('#slots').appendChild(d);
-    const t = document.createElement('div'); t.className = 'wreelTag'; t.id = 'wrt' + r; t.textContent = 'WILD REEL'; t.style.left = `calc(var(--cell) * ${r})`; $('#fx').appendChild(t); fitTag(t); }
+    if (!fresh) return;
+    const t = document.createElement('div'); t.className = 'wreelTag'; t.id = 'wrt' + r; t.textContent = 'WILD REEL'; t.style.left = `calc(var(--cell) * ${r})`; $('#fx').appendChild(t); fitTag(t);
+    setTimeout(() => { if (!t.isConnected) return; t.classList.add('out'); setTimeout(() => t.remove(), 420); }, Math.max(900, T(2600))); }
   // fix round 5 (phone landscape, 844x390): two wild reels side by side drew their WILD REEL tags over each other (the pill was wider than a reel).
   // Each tag now keeps inside its own reel: CSS caps it at the reel width less 6 px, its font shrinks to fit on one line down to 9 px, and below
   // that it breaks onto two lines (WILD over REEL) at the largest size that fits (down to 7 px). Refit on every layout.
@@ -714,7 +719,7 @@
     if (WREELS.size) { const was = [...WREELS]; WREELS.clear(); for (const r of was) for (let h = 0; h < H; h++) if (cells[r] && cells[r][h]) setCell(r, h, G[r][h]); } }
   function syncBuild(sr) {
     if (sr.litCells) { document.querySelectorAll('.slot.lit').forEach(s => s.classList.remove('lit')); sr.litCells.forEach(([r, h]) => $(`#slot${r}${h}`).classList.add('lit')); }
-    if (sr.wildReels) { document.querySelectorAll('.wreel, .wreelTag').forEach(e => e.remove()); sr.wildReels.forEach(addWildReel); }
+    if (sr.wildReels) { document.querySelectorAll('.wreel').forEach(e => e.remove()); sr.wildReels.forEach(addWildReel); }   // an announcing tag finishes its own fade
   }
 
   // ---------- one spin record ----------
@@ -1254,6 +1259,9 @@
     let cell = fit(sideOf(false));
     if (short) { const c2 = fit(sideOf(true)); if (c2 > cell * 1.12 || (w - cabW(cell)) / 2 < 64) { cell = c2; app.classList.add('nochars'); } }
     document.documentElement.style.setProperty('--cell', cell + 'px'); CELL = cell;
+    // polish-away (s7 line 5): idle part moves are written in % of the cell, so on a phone cell (57 px) they fell under a pixel and the premiums
+    // read still; --amp grows them back to about the pixel travel of a desktop cell (1 at 160 px cells and up, at most 2.6)
+    document.documentElement.style.setProperty('--amp', Math.min(2.6, Math.max(1, 160 / cell)).toFixed(2));
     document.documentElement.style.setProperty('--machW', Math.round(cabW(cell)) + 'px');
     document.documentElement.style.setProperty('--bbGap', Math.round(PLQ(cell)) + 'px');
     if (cast) {
@@ -1450,7 +1458,7 @@
     get busy() { return S.busy; }, get E() { return E; }, get P() { return P; }, openInfo, spin: () => playRoundUI(S.mode), play: (m, seed) => playRoundUI(m, seed), force, setMode: m => { S.mode = m; hud(); },
     findSeed: (m, k) => findSeed(m, FORCE[k][1]), get teaseHits() { return teaseHits; }, bigWin: x => bigWin(x), react, assets: AS, autoStart: 0,
     banner: (t, s, ms, cls, icon) => banner(t, s, ms, cls, icon),   // fix round 4: QA (sizes.js shows the longest neon banner at every size)
-    wildReels: rs => { document.querySelectorAll('.wreel, .wreelTag').forEach(e => e.remove()); rs.forEach(addWildReel); } };   // fix round 5: QA (sizes.js forces adjacent wild reels)
+    wildReels: rs => { document.querySelectorAll('.wreel, .wreelTag').forEach(e => e.remove()); WREELS.clear(); rs.forEach(addWildReel); } };   // fix round 5: QA (sizes.js forces adjacent wild reels)
 
   // ---------- fix round 2 (lobby checklist row 18): the splash. A load bar until the game is ready, then CONTINUE. It shows on the public page;
   // "Don't show again" (localStorage) skips it, and QA URLs (?debug, ?seed, ?nosplash) skip it unless ?splash asks for it. AH.ready is set when the
