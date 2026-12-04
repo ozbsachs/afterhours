@@ -446,7 +446,10 @@
     const wildAt = (r, h) => { const v = G[r][h]; if (isBand(v) || sv(v) === SCAT) return; if (sv(v) === WILD) return; setCell(r, h, WILD); };
     if (sp.special === 'bouncer') {
       // the bouncer barges in and punches and kicks the cards off the board (js/bouncer.js, Oz 2026-12-02); the old banner, marks, thump and pause if his rig is missing
-      const thrown = window.AHBouncer ? await AHBouncer.play({ board: $('#board'), machine: $('#machine'), cells: sp.removed.map(([r, h]) => ({ el: cells[r][h], r, h })),
+      // 66-preload-rigs: he is warmed on the loading screen; if a very slow line kept him past the 12 s cap, give him 1.5 s, then the old
+      // banner (a spin never freezes on his download; he plays from the next Bouncer on)
+      const bReady = !!window.AHBouncer && (AHBouncer.warmed || await Promise.race([AHBouncer.warm(), new Promise(r => setTimeout(() => r(false), 1500))]));
+      const thrown = bReady ? await AHBouncer.play({ board: $('#board'), machine: $('#machine'), cells: sp.removed.map(([r, h]) => ({ el: cells[r][h], r, h })),
         k: () => T(1000) / 1000, slam: () => S.slam, sfx: n => AU.cue(n), shake: (ms, px) => shake(ms, px) }).catch(() => false) : false;
       if (!thrown) { if (loud) lbl = banner(title, sub, 1100, 'special sp-bouncer', ICON[sp.special]); sp.removed.forEach(([r, h]) => cells[r][h].classList.add('mark')); AU.cue('bouncer-thump'); await wait(500); }
       await lbl; await tumbleTo(sp.grid, sp.removed);
@@ -863,7 +866,11 @@
   function wipeEl() { let w = document.getElementById('wipe'); if (!w) { w = document.createElement('div'); w.id = 'wipe'; w.innerHTML = '<img class="wart" alt="" decoding="async"><i></i><i></i><i></i>'; $('#app').appendChild(w); } return w; }
   async function coverIn(v) {
     if (coverUp) return; coverUp = true;
-    const w = wipeEl(), img = w.querySelector('.wart'), art = COVER_ART[v], drawn = !!art && AS.has(art);
+    // 66-preload-rigs: the cover and the venue background were moved to the front of the decode line when the round began (playRoundUI); on a
+    // very slow line give them up to 1.2 s more, then go on (no cover art = the CSS burst; a late background crossfades in when it lands)
+    const need = [COVER_ART[v], venueArt(v)].filter(n => n && AS.has(n) && !AS.decoded(n));
+    if (need.length) await Promise.race([AS.preload(need), new Promise(r => setTimeout(r, 1200))]);
+    const w = wipeEl(), img = w.querySelector('.wart'), art = COVER_ART[v], drawn = !!art && AS.has(art) && AS.decoded(art);
     w.getAnimations({ subtree: true }).forEach(a => a.cancel()); w.style.setProperty('--wc', VENUE_COL[v] || 'var(--mag)');
     w.classList.toggle('art', drawn); if (drawn) { if (img.getAttribute('src') !== AS.url(art)) img.src = AS.url(art); } else img.removeAttribute('src');
     w.classList.add('on');
@@ -1001,6 +1008,13 @@
       if (dbgBlack && mode === 'BLACK') { const sp = P.sets.black.sp, was = sp[6]; dbgBlack = false; sp[6] = 1; try { out = E.playRound(new E.Game(P, seed), P, mode, rec); } finally { sp[6] = was; } }
       else out = E.playRound(new E.Game(P, seed), P, mode, rec);
       S.lastRound = { seed, mode, x: out.x, rec };
+      // 66-preload-rigs: the outcome is known now, seconds before it shows: the art it needs (each venue's cover, background and title, the
+      // tier words) jumps to the front of the background decode line
+      try {
+        const vs = new Set(); for (const r of rec) for (const v of [r.venue, r.trigger, r.venueChange && r.venueChange.to]) if (COVER_ART[v]) vs.add(v);
+        const need = [...vs].flatMap(v => [COVER_ART[v], venueArt(v), TITLE_ART[v]]).concat(tierSteps(out.x, P.cfg.prices[mode]).map(t => t[3]));
+        if (need.length) AS.queue(need, true);
+      } catch (e) {}
       const ctx = { base: 0, spinWin: 0, roundStart: 0, paid: P.cfg.prices[mode] };
       let i = 0;
       if (rec[0].kind === 'envelope') {
@@ -1040,6 +1054,8 @@
   const ENV_ORDER = ['Beach', 'Warehouse', 'VOLTA'], ENV_COL = { Beach: 'var(--pink)', Warehouse: 'var(--blue)', VOLTA: 'var(--cyan)' };
   async function envelope(venue) {
     if (!AS.has('env-body') || !AS.has('env-flap') || !ENV_ORDER.includes(venue)) return envelopeFlat(venue);
+    // 66-preload-rigs: the envelope art is decoded on the loading screen; if it somehow is not, wait up to 1.5 s, else the flat card (never blank art)
+    if (!AS.decoded('env-body') || !AS.decoded('env-flap')) { await Promise.race([AS.preload(FIRST_TRIGGER), new Promise(r => setTimeout(r, 1500))]); if (!AS.decoded('env-body') || !AS.decoded('env-flap')) return envelopeFlat(venue); }
     const laps = [3, 2, 1][S.speed], k = laps * 3 + ENV_ORDER.indexOf(venue);   // strip items 0..k, item k is the venue
     const item = v => `<div class="eitem" style="--ic:${ENV_COL[v]}">${AS.has(TITLE_ART[v]) ? img(TITLE_ART[v], VENUE_INFO[v][1]) : ''}<b>${VENUE_INFO[v][0]}</b></div>`;
     let strip = ''; for (let i = 0; i <= k; i++) strip += item(ENV_ORDER[i % 3]);
@@ -1188,13 +1204,18 @@
 
   // ---------- rigs: Nate and the hostess as Rigby2D rigs (js/rig.js); the stills stay in the layout, hidden, as the size guide and the fallback ----------
   const rigSpeed = () => { if (window.AHRig) AHRig.setSpeed([1, 1.35, 1.8][S.speed]); };
-  async function mountRigs() {
-    for (let i = 0; i < 60 && !window.AHRig; i++) await new Promise(r => setTimeout(r, 50));   // rig.js is a module: it may run a moment after this script
-    if (!window.AHRig || Q.has('norig')) return;
+  // rig.js and bouncer.js are modules: they may run a moment after this script (a slow line can hold them for seconds)
+  async function waitFor(k, ms) { const end = performance.now() + ms; while (!window[k] && performance.now() < end) await new Promise(r => setTimeout(r, 50)); return window[k] || null; }
+  const FIRST_TRIGGER = ['env-body', 'env-flap', 'title-guestlist'];   // 66-preload-rigs: decoded on the loading screen (the Guest List card can open on spin one)
+  // 66-preload-rigs: tick() once per character as it lands (mounted and warmed, or fallen back to its still); the loading screen awaits it
+  async function mountRigs(tick = () => {}) {
+    const R = Q.has('norig') ? null : await waitFor('AHRig', 12000);
+    if (!R) { tick(); tick(); return false; }
     try {
-      const ok = await Promise.all([AHRig.mount(CH.nate, 'nate'), AHRig.mount(CH.hostess, 'hostess')]);
+      const ok = await Promise.all(['nate', 'hostess'].map(w => R.mount(CH[w], w).then(v => { tick(); return v; })));
       if (ok.every(Boolean)) { $('#app').classList.add('rigged'); rigSpeed(); }
-    } catch (e) { console.warn('rigs not mounted', e); }
+      return ok.every(Boolean);
+    } catch (e) { console.warn('rigs not mounted', e); return false; }
   }
 
   // ---------- layout: size the cells to the space left ----------
@@ -1464,16 +1485,34 @@
     setVenue('Rooftop');
     // decode every symbol and the first scene first, so nothing is blank on the first boards (phone shot 2026-12-01)
     const SYMS = [...ART.map(n => 'sym-' + n), 'sym-wild', 'sym-scatter', 'sym-band', 'sym-glowstick', 'sym-blackcard', 'sym-model-open', 'sym-model-glass', 'sym-champagne-base', 'sym-champagne-spoon'];
-    const FIRST = [...SYMS, 'bg-rooftop', 'nate', 'hostess', 'logo', 'tier-drop', 'splash-bouncer']; let got = 0;   // fix round 2: + splash art, one tick of the load bar each (Olly 2026-12-03: the Guest List envelope decodes right after, with the other bonus art)
-    await Promise.all(FIRST.map(n => AS.preload([n]).then(() => splashProg(0.1 + 0.65 * (++got / FIRST.length)))));
+    // 66-preload-rigs: the three rigs start downloading now, alongside the art (PixiJS, rig json, atlases); they mount and warm after the engine
+    const t0 = performance.now();
+    if (!Q.has('norig')) waitFor('AHRig', 12000).then(R => R && R.preload && ['nate', 'hostess'].forEach(w => R.preload(w)));
+    waitFor('AHBouncer', 12000).then(B => B && B.preload());
+    // + the Guest List envelope and its title (66-preload-rigs): a VIP trigger can land on the very first spin, and it opens on that card
+    const FIRST = [...SYMS, 'bg-rooftop', 'nate', 'hostess', 'logo', 'tier-drop', 'splash-bouncer', ...FIRST_TRIGGER]; let got = 0;   // fix round 2: + splash art, one tick of the load bar each
+    await Promise.all(FIRST.map(n => AS.preload([n]).then(() => splashProg(0.1 + 0.6 * (++got / FIRST.length)))));
     try { await loadEngine(); } catch (e) { $('#loading').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; if (spOn()) SP.querySelector('.spbar span').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; console.error(e); return; }
-    splashProg(0.92);
+    splashProg(0.75);
     initBoard(); layout(); hud(); resetMeter(null);
-    mountRigs();
+    // 66-preload-rigs: Nate and the hostess mount and warm (one hidden render of every move), the Bouncer loads and warms (every pose), all
+    // before READY, so no character's first move plays cold and the Bouncer never waits on his download mid-spin. The bar ticks 0.75 to 0.95
+    // as each lands. A 12 s cap: a rig that has not landed by then never blocks the game (the stills stand in; a late rig still swaps in).
+    // the audio context is built here, behind the load bar (suspended until the first tap): building it inside the CONTINUE tap blocked the
+    // main thread 0.25 to 0.7 s and froze the cast as the splash faded (66-preload-rigs)
+    try { AU.prepare && AU.prepare(); } catch (e) {}
+    let ticks = 0; const tick = () => splashProg(0.75 + 0.2 * Math.min(1, ++ticks / 3));
+    const cast = Promise.all([mountRigs(tick), waitFor('AHBouncer', 12000).then(B => B ? B.warm() : false).catch(() => false).then(ok => { tick(); return ok; })]);
+    const castRes = await Promise.race([cast, new Promise(r => setTimeout(() => r(null), 12000))]);
+    window.AH.cast = { ms: Math.round(performance.now() - t0), timedOut: !castRes, rigged: $('#app').classList.contains('rigged'), bouncer: !!(window.AHBouncer && AHBouncer.warmed) };
+    if (!castRes) console.warn('[AFTERHOURS] characters not ready after 12 s: the stills stand in until the rigs land');
     if (Q.has('debug')) { document.documentElement.classList.add('dbg'); buildDebug(); }
     $('#loading').classList.add('gone');
     window.AH.ready = true; splashReady();
-    // the rest (venue backgrounds, tier words, titles, special icons) decode in the background
-    AS.preload(Object.keys(AS.MAP || {}).filter(n => n !== 'font' && AS.has(n) && !SYMS.includes(n)));
+    // the rest decodes in the background, three at a time: first-trigger art first (bonus covers, venue backgrounds, titles, tier words,
+    // special icons), then everything else. Sounds stay deferred (js/audio.js starts them at AH.ready).
+    const REST = Object.keys(AS.MAP || {}).filter(n => n !== 'font' && AS.has(n) && !FIRST.includes(n));
+    const PRIO = /^(cover-|bg-|title-|tier-|sym-(salt|laser|bouncer|spray)$)/;
+    AS.queue(REST.filter(n => PRIO.test(n))); AS.queue(REST.filter(n => !PRIO.test(n)));
   })();
 })();

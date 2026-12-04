@@ -1,31 +1,49 @@
 nate.webp
-size: 1024, 1024
+size: 1024, 2048
 filter: Linear, Linear
 arm_l
 bounds: 643, 2, 112, 443
 arm_r
 bounds: 757, 2, 144, 299
-hand_r_point
-bounds: 104, 841, 133, 113
 hand_r_rest
-bounds: 2, 841, 100, 126
+bounds: 314, 1033, 124, 110
 head
-bounds: 395, 592, 133, 191
+bounds: 676, 592, 133, 191
 head_blink
-bounds: 530, 592, 133, 190
+bounds: 811, 592, 133, 190
 head_grin
-bounds: 665, 592, 133, 190
+bounds: 2, 841, 133, 190
 head_shades
-bounds: 800, 592, 131, 188
+bounds: 137, 841, 131, 188
 leg_l
 bounds: 192, 2, 182, 553
 leg_r
 bounds: 2, 2, 188, 588
+pa0_hand
+bounds: 515, 841, 98, 152
+pa_fore
+bounds: 270, 841, 70, 176
+pa_hand
+bounds: 895, 841, 114, 141
+pa_sleeve
+bounds: 388, 592, 137, 201
+pa_upper
+bounds: 405, 841, 108, 153
+pah_hand
+bounds: 615, 841, 114, 152
 pelvis
 bounds: 2, 592, 242, 247
+pt_fore
+bounds: 163, 1033, 149, 125
+pt_hand
+bounds: 2, 1033, 159, 127
+pt_sleeve
+bounds: 246, 592, 140, 210
+pt_upper
+bounds: 731, 841, 162, 148
 sleeve_l
-bounds: 933, 592, 61, 167
+bounds: 342, 841, 61, 167
 sleeve_r
-bounds: 246, 592, 147, 201
+bounds: 527, 592, 147, 201
 torso
 bounds: 376, 2, 265, 453

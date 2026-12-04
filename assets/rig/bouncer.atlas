@@ -3,6 +3,26 @@ size: 2048, 2048
 filter: Linear, Linear
 barge
 bounds: 766, 830, 635, 794
+chain_barge
+bounds: 1403, 830, 108, 131
+chain_cross
+bounds: 1731, 830, 124, 86
+chain_kick
+bounds: 1623, 830, 106, 94
+chain_punch
+bounds: 2000, 830, 31, 22
+chain_windup
+bounds: 1513, 830, 108, 95
+cord_barge
+bounds: 1962, 830, 36, 42
+cord_cross
+bounds: 1878, 830, 21, 49
+cord_kick
+bounds: 1857, 830, 19, 50
+cord_punch
+bounds: 1933, 830, 27, 43
+cord_windup
+bounds: 1901, 830, 30, 45
 cross
 bounds: 2, 2, 394, 826
 kick

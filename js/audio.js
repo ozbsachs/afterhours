@@ -89,9 +89,12 @@
   }
 
   // ---------- setup and unlock ----------
-  function start() {
-    if (A.ctx) { if (A.ctx.state !== 'running') A.ctx.resume().then(musicSync).catch(() => {}); return; }
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  // 66-preload-rigs: building the context is the slow part (new AudioContext() blocked the main thread 257 ms on a laptop GPU, 710 ms in
+  // headless, inside the splash CONTINUE tap, so the cast froze as the splash faded). The game builds it on the loading screen (AU.prepare,
+  // suspended until a gesture); the first tap then only unlocks it: a silent buffer and resume().
+  function prepare() {
+    if (A.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     try {
       const c = A.ctx = new AC();
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.connect(c.destination);
@@ -103,12 +106,19 @@
       A.musicFilter.connect(A.musicGain);
       const len = c.sampleRate | 0, nb = A.noise = c.createBuffer(1, len, c.sampleRate), d = nb.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      // iPhone: a silent buffer started inside the tap unlocks output
-      const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(0);
-      if (c.state !== 'running') c.resume().then(musicSync).catch(() => {}); else musicSync();
       Object.keys(A.src).forEach(decode);
       A.timer = setInterval(schedule, 40);
-    } catch (e) { A.ctx = null; A.errors.push('ctx: ' + (e && e.message)); }
+      return true;
+    } catch (e) { A.ctx = null; A.errors.push('ctx: ' + (e && e.message)); return false; }
+  }
+  function start() {
+    if (!A.ctx && !prepare()) return;
+    const c = A.ctx;
+    try {
+      // iPhone: a silent buffer started inside the tap unlocks output (once)
+      if (!A.kicked) { A.kicked = true; const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(0); }
+      if (c.state !== 'running') c.resume().then(musicSync).catch(() => {}); else musicSync();
+    } catch (e) { A.errors.push('unlock: ' + (e && e.message)); }
   }
   function unlock() { if (A.unlocked && A.ctx && A.ctx.state === 'running') return; start(); if (!A.unlocked) { A.unlocked = true; note('unlock'); } }
   window.addEventListener('pointerup', unlock, true); window.addEventListener('keydown', unlock, true); window.addEventListener('touchend', unlock, true);
@@ -399,6 +409,6 @@
   function teaseEnd(final) { note('tease-end', !!final); }
   function blackCard() { note('black-card'); fx('black-card-slap'); fx('vault-open'); fx('air-horn'); fx('crowd-cheer'); duck(3, 0.2); }
 
-  Object.assign(A, { setSound, cue, logo, scatter, trigger, bonusIntro, retrigger, upgrade, bonusExit, tier, blackCard, spinStart, step, drop, spinEnd, music, duck, bpm, start, tease, teaseEnd });
+  Object.assign(A, { setSound, cue, logo, scatter, trigger, bonusIntro, retrigger, upgrade, bonusExit, tier, blackCard, spinStart, step, drop, spinEnd, music, duck, bpm, start, prepare, tease, teaseEnd });
   loadFiles();
 })();

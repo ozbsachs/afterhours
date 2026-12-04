@@ -1,6 +1,7 @@
 // AFTERHOURS: the BOUNCER character moment (Oz 2026-12-02: "when bouncer triggers we need to make him a character and have him
 // barge in and start punching and kicking the symbols out"). Self-contained ES module, sets window.AHBouncer.
 //   await AHBouncer.preload()                       PixiJS + rigby2d-pixi + assets/rig/bouncer.*  (true when the rig is ready)
+//   await AHBouncer.warm()                          preload + one hidden render of every pose (the loading screen runs it before READY)
 //   await AHBouncer.play(opts)                      resolves true when he steps out (the refill can start), false if the rig failed
 //     opts.board   the #board element (cells are measured from it)        opts.cells  [{ el, r, h }]  the card symbols he throws out
 //     opts.machine the cabinet (he stands on its top edge when the board fills the width)   opts.k  () => time factor (1 normal, 0.45 turbo...)
@@ -31,8 +32,10 @@ async function preload() {
   return loadP;
 }
 
-async function ensureApp() {
-  if (app) return;
+// one app, built once: warm() on the loading screen and a play() right after it can both ask for it, so the second waits on the first
+let appP = null;
+function ensureApp() { if (!appP) appP = buildApp().catch(e => { appP = null; app = null; throw e; }); return appP; }
+async function buildApp() {
   const { PIXI, RigbySkeleton } = RT;
   const canvas = document.createElement('canvas'); canvas.id = 'bouncerfx';
   canvas.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2;display:none;background:transparent';   // fix round 3: z 2 = over the reels and the cast (#stage z 2, earlier in the page), under the HUD (#hud z 3), like Nate
@@ -208,6 +211,7 @@ function frame(t) {
     });
   }
   app.render();
+  if (window.__ahProbe) probe(t);
 }
 
 function makeClones(tl) {
@@ -238,7 +242,7 @@ async function prepare(opts) {
 function clear(restore = true) {
   if (flyLayer) flyLayer.innerHTML = '';
   if (cur && restore) for (const h of cur.tl.hits) h.c.el.style.visibility = '';
-  if (app) { fx.clear(); app.canvas.style.display = 'none'; }
+  if (app && fx) { fx.clear(); app.canvas.style.display = 'none'; }
   document.documentElement.classList.remove('ah-bouncing');
   cur = null;
 }
@@ -282,10 +286,36 @@ async function play(opts) {
 }
 function skip() { if (cur) cur.fast = true; }
 
-// one hidden render uploads the atlas to the GPU, so the first barge-in has no hitch
-async function warm() { try { await ensureApp(); if (cur) return; sk.play('cross', true, 0); sk.update(0); app.render(); } catch (e) {} }
-// warm the rig up once the game is idle, so the first bouncer never waits on the download (game pages only)
-if (document.getElementById('board') && !/bouncer-test/.test(location.pathname)) setTimeout(() => (window.requestIdleCallback || setTimeout)(() => preload().then(ok => ok && warm())), 4000);
+// warm: one hidden render of every pose (start, middle, end) uploads the atlas page and builds every mesh's GPU buffers, so the first
+// barge-in has no hitch. The game's loading screen awaits preload() then warm() before the splash says READY (js/game.js, 66-preload-rigs).
+// No idle timer any more: a player who clicked through the splash could meet the Bouncer before a 4 s idle timer had fired.
+let warmed = false;
+async function warm() {
+  try {
+    if (!(await preload())) return false;
+    await ensureApp(); if (cur || warmed) return true;
+    for (const a of rig.skeleton.animations) for (const t of [0, a.duration * 0.5, a.duration * 0.95]) { sk.play(a.name, false, 0); sk.update(t); app.render(); }
+    sk.play('cross', true, 0); sk.update(0); app.render();
+    warmed = true; return true;
+  } catch (e) { console.warn('[AHBouncer] warm failed:', e); return false; }
+}
+// QA (tools/test-pages.js cold first-spin check): with window.__ahProbe = { log: [] } set, every played frame reads back the pixels
+// under him straight after the render (same task, so the drawing buffer is still there) and logs a checksum
+function probe(t) {
+  const P = window.__ahProbe; if (!P || !cur || cur.tl.still || P.log.length >= (P.max || 60)) return;
+  try {
+    const gl = app.renderer.gl, res = app.renderer.resolution, L = cur.tl.L, H = gl.drawingBufferHeight, W = gl.drawingBufferWidth;
+    const x0 = Math.max(0, Math.floor((wrap.position.x - BACK * L.s) * res)), x1 = Math.min(W, Math.ceil((wrap.position.x + FWD * L.s) * res));
+    const y0 = Math.max(0, Math.floor((L.feetY - 840 * L.s) * res)), y1 = Math.min(H, Math.ceil((L.feetY + 10) * res));
+    let sum = 0, lit = 0;
+    if (x1 > x0 && y1 > y0) {
+      const w = x1 - x0, h = y1 - y0, px = new Uint8Array(w * h * 4);
+      gl.readPixels(x0, H - y1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 0; i < px.length; i += 28) { sum = (sum * 31 + px[i] + px[i + 1] * 3 + px[i + 3] * 7) >>> 0; if (px[i + 3] > 8) lit++; }
+    }
+    P.log.push({ t: Math.round(t), now: Math.round(performance.now()), sum, lit });
+  } catch (e) { P.err = String(e); }
+}
 
-window.AHBouncer = { BACK, FWD, preload, play, skip, prepare, seek, clear, posePreview, get timeline() { return cur && cur.tl; }, CAN };
+window.AHBouncer = { BACK, FWD, preload, warm, get warmed() { return warmed; }, play, skip, prepare, seek, clear, posePreview, get timeline() { return cur && cur.tl; }, CAN };
 export default window.AHBouncer;

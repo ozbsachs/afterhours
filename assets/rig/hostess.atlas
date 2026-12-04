@@ -3,14 +3,18 @@ size: 1024, 2048
 filter: Linear, Linear
 arm_l
 bounds: 482, 961, 101, 160
+breast_l
+bounds: 712, 961, 74, 106
+breast_r
+bounds: 585, 961, 125, 122
 flute
 bounds: 433, 961, 47, 171
 fore_r
 bounds: 92, 961, 109, 232
 glint
-bounds: 759, 961, 67, 67
+bounds: 2, 1201, 67, 67
 hand_l
-bounds: 585, 961, 61, 94
+bounds: 788, 961, 61, 94
 head
 bounds: 247, 674, 243, 284
 head_blink
@@ -28,8 +32,8 @@ bounds: 203, 961, 228, 227
 sarong
 bounds: 447, 2, 263, 365
 shades
-bounds: 648, 961, 109, 73
+bounds: 851, 961, 109, 73
 torso
-bounds: 712, 2, 205, 333
+bounds: 712, 2, 216, 333
 upper_r
 bounds: 2, 961, 88, 238

@@ -93,6 +93,17 @@
   // decode a set of images (missing or broken ones resolve, the game falls back)
   // the decoded images are kept, so every new board cell draws from memory and is never blank
   api.keep = {};
-  api.preload = names => Promise.all(names.map(n => api.url(n)).filter(Boolean).map(u => { if (api.keep[u]) return api.keep[u].p; const i = new Image(); i.src = u; const p = i.decode().catch(() => {}); api.keep[u] = { i, p }; return p; }));
+  api.preload = names => Promise.all(names.map(n => api.url(n)).filter(Boolean).map(u => { if (api.keep[u]) return api.keep[u].p; const i = new Image(); i.src = u; const k = api.keep[u] = { i, ok: false }; k.p = i.decode().then(() => { k.ok = true; }, () => {}); return k.p; }));
+  api.decoded = name => { const u = api.url(name), k = u && api.keep[u]; return !!(k && k.ok); };   // 66-preload-rigs: the first-trigger guards ask this
+  // 66-preload-rigs: after the first screen, the rest decodes three at a time in priority order (first-trigger art first); a round whose
+  // outcome needs art (its venue cover, background, title, tier words) moves that art to the front of the line the moment the engine decides
+  const line = []; let busy = 0;
+  const pump = () => { while (busy < 3 && line.length) { const n = line.shift(); busy++; api.preload([n]).then(() => { busy--; pump(); }); } };
+  api.queue = (names, front = false) => {
+    const add = names.filter(n => api.url(n) && !api.keep[api.url(n)]);
+    if (front) { for (const n of add) { const i = line.indexOf(n); if (i >= 0) line.splice(i, 1); } line.unshift(...add); }
+    else for (const n of add) if (!line.includes(n)) line.push(n);
+    pump();
+  };
   window.AHAssets = api;
 })();
