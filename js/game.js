@@ -347,7 +347,11 @@
     const cx = host.left + host.width * 0.5, half = Math.min(b.offsetWidth * 1.03, avail) / 2;
     const dx = Math.max(8 + half - cx, 0) + Math.min(innerWidth - 8 - half - cx, 0); if (dx) b.style.marginLeft = dx + 'px';
   }
-  async function banner(t, s, ms = 900, cls = '', icon = null) {
+  // turbo sweep 12-08: on short screens a centre banner sat on the reels' WILD REEL tags; the tags step out while any banner is up and fade back after
+  let bannersUp = 0;
+  async function banner(...a) { bannersUp++; $('#app').classList.add('bannerUp');
+    try { return await banner0(...a); } finally { if (--bannersUp <= 0) { bannersUp = 0; $('#app').classList.remove('bannerUp'); } } }
+  async function banner0(t, s, ms = 900, cls = '', icon = null) {
     const b = $('#banner'); b.className = cls; b.querySelector('.t').textContent = t;
     const ic = b.querySelector('.ic'); ic.innerHTML = icon && AS.has(icon) ? img(icon, t) : ''; b.classList.toggle('hasic', !!ic.innerHTML);
     b.classList.toggle('artword', !!ic.innerHTML && /^tier-/.test(icon));   // a word drawn as art replaces the typed title
@@ -361,9 +365,21 @@
   function flash(color = 'var(--text)', ms = 500, peak = 0.35) { const f = $('#flash'); f.style.background = color; return anim(f, [{ opacity: peak }, { opacity: 0 }], ms); }
   function shake(ms = 600, px = 14) { px = Math.min(9, px * 0.6 * Math.min(1, CELL / 110)); const kf = []; for (let i = 0; i < 10; i++) kf.push({ transform: `translate(${(Math.random() - 0.5) * px * 2}px, ${(Math.random() - 0.5) * px * 2}px)` }); kf.push({ transform: 'translate(0,0)' });
     return anim($('#board'), kf, ms, { easing: 'linear', fill: 'none' }); }   // the reels shake inside the stone frame: the frame, HUD and header never move or cross
-  function popup(html, ms = 900) { const p = $('#popup'); p.innerHTML = html;
+  // turbo overlap sweep 12-08: under the board there is no free room on phones (MAX WIN plaque, then the bonus bar), so the pill never floats
+  // there during a bonus: the message shows INSIDE the bonus bar (its chips step back for the moment, the bar keeps its size). Outside a bonus,
+  // when the pill's own spot would touch the board (phone portrait) it takes the MAX WIN plaque's place for its life.
+  let popTok = 0;
+  function popup(html, ms = 900) {
+    const tok = ++popTok, bb = $('#bonusbar'), pl = $('#cab .plaque');
+    if (bb.classList.contains('on')) { const m = $('#bbMsg'); m.innerHTML = html; bb.classList.add('msg'); if (pl) pl.style.opacity = '0';   // its pill is taller than the bar: the plaque steps out for its life
+      return anim(m, [{ opacity: 0, transform: 'translate(-50%, -50%) scale(0.85)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.05)', offset: 0.18 }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.85 }, { opacity: 0, transform: 'translate(-50%, -50%) scale(1)' }], ms)
+        .then(() => { if (tok === popTok) { bb.classList.remove('msg'); if (pl) pl.style.opacity = ''; } }); }
+    const p = $('#popup'); p.innerHTML = html; p.style.top = ''; if (pl) pl.style.opacity = '';
+    const br = $('#board').getBoundingClientRect(), host = p.offsetParent && p.offsetParent.getBoundingClientRect();
+    p.getAnimations().forEach(a => a.cancel()); const pr = p.getBoundingClientRect();
+    if (pl && host && pr.top < br.bottom + 2) { const q = pl.getBoundingClientRect(); p.style.top = Math.max(br.bottom + 3 - host.top, q.top + q.height / 2 - p.offsetHeight / 2 - host.top) + 'px'; pl.style.opacity = '0'; }
     // bugfix 2026-12-08 (review 4 item 5): it used to rise 30 px into the bottom row over a wristband value; now it grows from its top edge and drifts down
-    return anim(p, [{ opacity: 0, transform: 'translate(-50%, -4px) scale(0.8)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.08)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%, 2px) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 8px)' }], ms); }
+    return anim(p, [{ opacity: 0, transform: 'translate(-50%, -4px) scale(0.8)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.08)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%, 2px) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 8px)' }], ms).then(() => { if (tok === popTok && pl) pl.style.opacity = ''; }); }
   let cardResolve = null;
   function card(html, ms, cls = '') {
     return new Promise(res => { const c = $('#card'), b = c.querySelector('.cardbox'); b.className = 'cardbox ' + cls; b.innerHTML = html + '<div class="tap">TAP TO CONTINUE</div>'; c.classList.add('on');
@@ -1167,7 +1183,10 @@
       if (i <= cur) return; cur = i; const t = steps[i]; ov.dataset.t = t[1];
       word.innerHTML = AS.has(t[3]) ? img(t[3], t[2]) : `<span class="w1">${t[1]}</span><span class="w2">WIN</span>`;
       // review round 4: on narrow screens the 1.22 peak pushed the word past both window edges; the peak is capped so it stays 8 px inside
-      const ww = Math.max(0, ...[...word.children].map(c => c.getBoundingClientRect().width)), pk = ww > 0 ? Math.max(1.02, Math.min(1.22, (innerWidth - 16) / ww)) : 1.22;
+      // turbo sweep 12-08: measure the untransformed size (a step can land mid-pop at super turbo) and assume the art's CSS cap while it has no size yet; the 2deg tilt is counted
+      word.getAnimations().forEach(an => an.cancel());
+      const cap = Math.min(innerWidth * 0.84, 780), sz = [...word.children].map(c => [c.offsetWidth || (c.tagName === 'IMG' ? cap : 0), c.offsetHeight || 0]);
+      const ww = Math.max(cap * 0.5, ...sz.map(([w, h]) => w * 0.9994 + h * 0.035)), pk = Math.max(1.0, Math.min(1.22, (innerWidth - 16) / ww));
       word.animate([{ transform: 'scale(0.2) rotate(-6deg)', opacity: 0 }, { transform: `scale(${pk.toFixed(3)}) rotate(2deg)`, opacity: 1, offset: 0.55 }, { transform: 'scale(0.96) rotate(0deg)', offset: 0.8 }, { transform: 'scale(1)', opacity: 1 }], { duration: 560, easing: 'ease-out' });
       flash(t[1] === 'MAX' ? 'var(--gold)' : 'var(--mag)', 420, 0.22); AU.tier(t[1]); confetti(tfx, Math.min(46, 20 + i * 8)); react('hostess', 'bigwin'); react('nate', 'cheer');
       ov.querySelector('.tbody').animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(5px,-5px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(0,0)' }], { duration: 360, easing: 'linear' });
@@ -1301,7 +1320,11 @@
       fitText($('#venueName'), $('#top'), 10);
       const logoB = $('#top').getBoundingClientRect().bottom;   // sign plus the venue line when a bonus venue shows it
       set('--nateH', Math.min(H * 0.9, H - logoB - 16));                 // Nate stands under the logo
-      set('--hostH', H * 0.93);
+      // hostess audit 12-08: her drawn width is 0.368 of her height and her shades hand is her left edge. The cast box tucked 46 px behind the
+      // cabinet, so at 1440x900 and 1280x800 the hand sat 21 to 25 px behind it. Her box now starts 4 px right of the cabinet and her height
+      // is capped so the whole drawing (plus 14 px of slack for her reach in the moves) fits between the cabinet and the window edge.
+      set('--hostW', gap - 4);
+      set('--hostH', Math.min(H * 0.93, (gap - 4 - 14) / 0.368));
     }
     fitAll();
     placeCues();

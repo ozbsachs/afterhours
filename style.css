@@ -1224,3 +1224,15 @@ html.ah-bouncing #app .char.nate { opacity: 0; transition: none; }
 /* the name and price share the first row, the description gets the full width under them (the floated price ran into the text) */
 .modeItem { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; }
 .modeItem b { grid-column: 1; min-width: 0; } .modeItem .px { float: none; grid-column: 2; white-space: nowrap; } .modeItem small { grid-column: 1 / -1; }
+/* turbo overlap sweep 12-08: in a bonus the NATE COLLECTS / win message shows inside the bonus bar (js popup); the chips keep their space */
+#bonusbar { position: relative; }
+#bbMsg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: clip;
+  font-family: var(--display); font-weight: 400; font-size: clamp(16px, calc(var(--cell) * 0.3), 30px); letter-spacing: 1px; color: var(--text); text-shadow: var(--stroke), 0 0 8px var(--accent);
+  background: rgb(var(--night-rgb) / 0.92); padding: 2px 16px; border-radius: 999px; box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.25), 0 0 0 3px var(--night), 0 0 0 4px var(--gold), 0 0 14px rgb(var(--gold-rgb) / 0.5); }
+#bbMsg em { font-style: normal; color: var(--gold); } #bbMsg .x { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--mag); }
+#bonusbar.msg > span { visibility: hidden; }
+/* hostess audit 12-08: her own box (no tuck behind the cabinet), sized by js layout() so her hand never hides behind the cabinet */
+#app.cast .char.hostess { width: var(--hostW, var(--castW, 300px)); }
+
+/* turbo sweep 12-08: the WILD REEL tags step out while a centre banner is up (js banner) */
+#app.bannerUp .wreelTag { opacity: 0 !important; transition: none !important; }
