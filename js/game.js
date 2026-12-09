@@ -12,9 +12,9 @@
     HYPE: ['HYPE', 'Bonus 5x as likely'],
     VIP: ['VIP SPIN', 'One spin, a guaranteed special, always pays at least 6x bet, no scatters'],
     GUEST: ['GUEST LIST', 'Sealed envelope: Beach, Warehouse or VOLTA'],
-    BEACH: ['BEACH', 'Buy WRISTBANDS (3-scatter bonus)'],
-    WAREHOUSE: ['WAREHOUSE', 'Buy BASS DROP (4-scatter bonus)'],
-    VOLTA: ['VOLTA', 'Buy STROBE (5-scatter bonus)'],
+    BEACH: ['BEACH', 'Buy WRISTBANDS (the 3 VIP PASSES bonus)'],
+    WAREHOUSE: ['WAREHOUSE', 'Buy BASS DROP (the 4 VIP PASSES bonus)'],
+    VOLTA: ['VOLTA', 'Buy STROBE (the 5 VIP PASSES bonus)'],
     BLACK: ['BLACK CARD', 'Neon wild x100 plus a Salt Shaker, always pays at least 100x bet'],
   };
   const VENUE_INFO = {
@@ -92,7 +92,7 @@
   const PIECES = {
     model: () => `${ov('sym-model', 'f-wink')}${AS.has('sym-model-glass') ? ov('sym-model-glass', 'f-glass') : ''}${tw(52, 13, 't-sg')}${tw(85.5, 46, 't-gl')}`,
     salt: () => `${AS.has('sym-champagne-spoon') ? ov('sym-champagne-spoon', 'spoon') : ''}${tw(49, 24, 'g1')}${tw(40, 44, 'g2')}${tw(58, 38, 'g3')}${tw(34, 55, 'g4')}${tw(62, 52, 'g5')}${tw(48, 50, 'g6')}`
-      + [[-34, -40], [30, -46], [-46, -6], [44, -14], [-12, -54], [16, -30], [0, -62]].map(([x, y], i) => `<i class="gl" style="--gx:${x}%;--gy:${y}%;--gd:${i * 30}ms"></i>`).join(''),
+      + [[-34, -40], [30, -46], [-46, -6], [44, -14], [-12, -54], [16, -30], [0, -62]].map(([x, y], i) => `<i class="gl${i < 3 ? ' gi' : ''}" style="--gx:${x}%;--gy:${y}%;--gd:${i * 30}ms"></i>`).join(''),
     // fix round 4 (judge 60 fix 7, s7 line 5): Wristbands and Shades get a moving part like Model, Salt and Vinyl. The part is the symbol's own
     // art cut by a clip-path (the way the Vinyl label is), so nothing new is drawn: the top band slips on the stack, the lens reflections drift
     wristbands: () => `${ov('sym-wristbands', 'part bandtop')}${tw(59.5, 44, 's1')}${tw(36, 74.6, 's2')}${tw(78, 53, 's3')}${tw(40, 14, 's4')}${tw(66, 88, 's5')}`,
@@ -220,7 +220,8 @@
     board.classList.remove('showwin');
     // the landing plan: when each reel starts and stops (ms, already scaled)
     const plan = []; let seen = scatN, extra = 0, k = 0;
-    const TEASE = respin ? 260 : reels.length === R ? 900 : 600;   // an ENCORE respin teases briskly (it was 600 ms a reel, 14 s rounds)
+    let TEASE = respin ? 260 : reels.length === R ? 900 : 600;   // an ENCORE respin teases briskly (it was 600 ms a reel, 14 s rounds)
+    { let sn = scatN, nt = 0; for (const r of reels) { if (sn >= 2 && sn < 6) nt++; if (grid[r].some(v => sv(v) === SCAT)) sn++; } if (nt) TEASE = Math.min(TEASE, Math.round(2500 / nt)); }   // roast 12-08 item 7: all the teased reels together wait about 2.5 s at most (a 4-reel tease ran 12.9 s for $1.80)
     reels.forEach((r, ri) => {
       const tease = seen >= 2 && seen < 6;
       if (tease) { extra += TEASE; k++; }
@@ -355,13 +356,14 @@
     // fix round 2 (judge 55 item 8): a special's neon sign flickers on fast, holds, and snaps off (style.css #banner.special)
     // fix round 3 (judge 57 fix 3): the WILD REEL, trigger, retrigger, upgrade and ENCORE lines are neon signs too (#banner.neon)
     if (/\b(special|neon)\b/.test(cls)) { const C = 'translate(-50%,-50%)'; await anim(b, [{ opacity: 0, transform: C + ' scale(0.92)' }, { opacity: 1, transform: C + ' scale(1.03)', offset: 0.06 }, { opacity: 0.25, offset: 0.09 }, { opacity: 1, transform: C + ' scale(1)', offset: 0.12 }, { opacity: 0.55, offset: 0.15 }, { opacity: 1, offset: 0.18 }, { opacity: 1, transform: C + ' scale(1)', offset: 0.88 }, { opacity: 0, transform: C + ' scale(0.96)' }], ms, { easing: 'linear' }); return; }
-    await anim(b, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(0.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', offset: 0.25 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.2)' }], ms, { easing: 'ease-out' });
+    await anim(b, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(0.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', offset: 0.25 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.86 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.08)' }], ms, { easing: 'ease-out' });   // roast 12-08 item 10: a short clean exit, no large ghost over the next tumble
   }
   function flash(color = 'var(--text)', ms = 500, peak = 0.35) { const f = $('#flash'); f.style.background = color; return anim(f, [{ opacity: peak }, { opacity: 0 }], ms); }
   function shake(ms = 600, px = 14) { px = Math.min(9, px * 0.6 * Math.min(1, CELL / 110)); const kf = []; for (let i = 0; i < 10; i++) kf.push({ transform: `translate(${(Math.random() - 0.5) * px * 2}px, ${(Math.random() - 0.5) * px * 2}px)` }); kf.push({ transform: 'translate(0,0)' });
     return anim($('#board'), kf, ms, { easing: 'linear', fill: 'none' }); }   // the reels shake inside the stone frame: the frame, HUD and header never move or cross
   function popup(html, ms = 900) { const p = $('#popup'); p.innerHTML = html;
-    return anim(p, [{ opacity: 0, transform: 'translate(-50%, 20px) scale(0.8)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.1)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%, -10px) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, -30px)' }], ms); }
+    // bugfix 2026-12-08 (review 4 item 5): it used to rise 30 px into the bottom row over a wristband value; now it grows from its top edge and drifts down
+    return anim(p, [{ opacity: 0, transform: 'translate(-50%, -4px) scale(0.8)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.08)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%, 2px) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 8px)' }], ms); }
   let cardResolve = null;
   function card(html, ms, cls = '') {
     return new Promise(res => { const c = $('#card'), b = c.querySelector('.cardbox'); b.className = 'cardbox ' + cls; b.innerHTML = html + '<div class="tap">TAP TO CONTINUE</div>'; c.classList.add('on');
@@ -381,7 +383,9 @@
   // ---------- HUD ----------
   const BOLT = '<svg viewBox="0 0 12 20" aria-hidden="true"><path d="M7.5 0 0 11.5h4.6L3.2 20 12 7.6H7.1z"/></svg>';
   let winShown = 0;
-  function setWin(x) { winShown = x; $('#win').textContent = xb(x); }
+  // roast 12-08 item 3: when a base spin ends on a tier card, the WIN box holds its old value through the tumbles so the card's count is the reveal
+  let holdWin = false;
+  function setWin(x) { winShown = x; if (!holdWin) $('#win').textContent = xb(x); }
   function hud() {
     $('#balance').textContent = fmt(S.balance); $('#bet').textContent = fmt(bet());
     const price = P.cfg.prices[S.mode];
@@ -397,11 +401,15 @@
     $('#modeBtn').disabled = S.busy || AUTO.n > 0;
     $('#autoBtn').classList.toggle('on', AUTO.n > 0); $('#autoN').textContent = AUTO.n > 0 ? AUTO.n : '';
   }
+  const MODE_ART = { HYPE: [null, 'sym-scatter'], VIP: [null, 'sym-spray'], GUEST: [null, 'env-closed'], BEACH: ['cover-beach', 'sym-band'], WAREHOUSE: ['cover-warehouse', 'sym-vinyl'], VOLTA: ['cover-volta', 'sym-wild'], BLACK: [null, 'sym-blackcard'] };
   function buildModeMenu() {
     const list = $('#modeList'); list.innerHTML = '';
     for (const m of E.MODES) {
       const b = document.createElement('button'); b.className = 'modeItem m-' + m + (m === S.mode ? ' sel' : ''); b.dataset.mode = m;   // m-*: the mode's neon colour (fix round 3)
-      b.innerHTML = `<b>${MODE_INFO[m][0]}</b><span class="px">${P.cfg.prices[m]}x &middot; ${fmt(P.cfg.prices[m] * bet())}</span><small>${MODE_INFO[m][1]}</small>`;
+      // roast 12-08 item 5: each tile carries the game's own art (the venue cover behind, the drawn piece that stands for the mode at its right)
+      const MA = MODE_ART[m] || [], bgU = MA[0] && AS.has(MA[0]) ? AS.url(MA[0]) : '', icU = MA[1] && AS.has(MA[1]) ? AS.url(MA[1]) : '';
+      if (bgU) { b.style.setProperty('--mbg', `url("${bgU}")`); b.classList.add('hasbg'); }
+      b.innerHTML = (icU ? `<img class="mi" src="${icU}" alt="" draggable="false">` : '') + `<b>${MODE_INFO[m][0]}</b><span class="px">${P.cfg.prices[m]}x &middot; ${fmt(P.cfg.prices[m] * bet())}</span><small>${MODE_INFO[m][1]}</small>`;
       b.onclick = () => { S.mode = m; confirmedKey = ''; $('#modeMenu').classList.remove('on'); lockInput(300); hud(); };
       list.appendChild(b);
     }
@@ -437,7 +445,11 @@
       await anim(el, [{ transform: 'scale(0) rotate(-30deg)' }, { transform: 'scale(1.4) rotate(5deg)', offset: 0.6 }, { transform: 'scale(1)' }], 600);
       flash('var(--gold)', 900, 0.4); shake(900, 20);
       react('hostess', 'bigwin'); react('nate', 'cheer');
-      await banner('BLACK CARD', 'MAX WIN 69,420x', 2400, 'neon nc-gold black', 'sym-blackcard');
+      // bugfix 2026-12-08 (review 4 item 4): the plate used to sit on the board's middle, over the card it announces. The card itself is the
+      // picture now (no icon), and the plate centres on the half of the board the card is not in
+      const bn = $('#banner'), br = $('#board').getBoundingClientRect(), hr = bn.offsetParent ? bn.offsetParent.getBoundingClientRect() : { top: 0 };
+      const cy = br.top + br.height * (sp.row < H / 2 ? 0.75 : 0.25) - hr.top; bn.style.top = cy + 'px';
+      try { await banner('BLACK CARD', 'MAX WIN 69,420x', 2400, 'neon nc-gold black', null); } finally { bn.style.top = ''; }
       return;
     }
     const ICON = { bouncer: 'sym-bouncer', glowstick: 'sym-glowstick', saltShaker: 'sym-salt', laser: 'sym-laser', champagneSpray: 'sym-spray', neonWild: 'sym-wild' };
@@ -511,7 +523,7 @@
   // a new wild reel (VOLTA / Yacht) lands after its step's winners have popped (fix 2026-12-02: its banner used to play over the still-swelled winners).
   // The reel turns WILD with its flash and banner as the burst ends, and the refill drops in under the banner.
   async function wildReelMoment(reels, ctx) {
-    for (const r of reels) { addWildReel(r); liveBuild(ctx); reelFlash(r); AU.cue('strobe-click', 'reel'); AU.cue('crowd-cheer'); await banner('WILD REEL', 'Reel ' + (r + 1) + ' is WILD for the rest of the bonus', 1100, 'neon', 'sym-wild'); }
+    for (const r of reels) { addWildReel(r); liveBuild(ctx); reelFlash(r); AU.cue('strobe-click', 'reel'); AU.cue('crowd-cheer'); if (matchMedia('(max-aspect-ratio: 4/5)').matches) await wait(700); else await banner('WILD REEL', 'Reel ' + (r + 1) + ' is WILD for the rest of the bonus', 1100, 'neon', 'sym-wild'); }   // roast 12-08 item 11: on a phone the reel's own WILD REEL tag says it; the centre banner covered rows 2 to 4 on top of it
   }
 
   // ---------- win comets: canvas 2D over the board, additive glow, a tapered tail sampled behind the head ----------
@@ -599,7 +611,7 @@
     ctx.spinWin += st.pay; setWin(ctx.base + ctx.spinWin); liveBonusTotal(ctx); if (st.pay > 0) winReact(st.pay);
     const t0 = performance.now(), ks = list.map((e, i) => ({ ...e, rgb: rgbOf(e.col), start: i * stagger, hx: null, passed: new Set(), swelled: false, tag: false }));
     const placeTag = k => {
-      if (liveTags.length >= 6) return;
+      if (liveTags.length >= 3) return;   // roast 12-08 item 12: the 3 biggest ways get a tag (5 in a row read as a price list over the symbols)
       const h = k.g.nodes[0][0], GAP = Math.max(6, Math.round(CELL * 0.06)), X0 = Math.max(2, Math.round(CELL * 0.04));
       const t = fxEl('paytag', {});
       t.style.setProperty('--c', k.col);
@@ -818,7 +830,8 @@
   function buildText(sr, v) {
     if (v === 'Beach') { const n = (sr && sr.wristbands) ? sr.wristbands.length : 0, t = n ? sr.wristbands.reduce((a, b) => a + b.value, 0) : 0; return `WRISTBANDS ${n} · ${xb(t)}/SPIN`; }
     if (v === 'Warehouse') return (sr && sr.bassLevel) ? 'BASS x' + sr.bassLevel : 'BASS BUILDS';
-    if (v === 'VOLTA') return `LIT ${(sr && sr.litCells) ? sr.litCells.length : 0}/24 · WILD REELS ${(sr && sr.wildReels) ? sr.wildReels.length : 0}`;
+    // roast 12-08 item 9: only reels 2 and 3 can turn WILD, so the chip counts to 2 and says MAXED once both are (it sat at LIT 24/24 for 7 spins)
+    if (v === 'VOLTA') { const w = (sr && sr.wildReels) ? sr.wildReels.length : 0; return w >= 2 ? 'WILD REELS 2/2 · MAXED' : `LIT ${(sr && sr.litCells) ? sr.litCells.length : 0}/24 · WILD REELS ${w}/2`; }
     if (v === 'Yacht') return `${(sr && sr.bassLevel) ? 'BASS x' + sr.bassLevel : 'BASS BUILDS'} · WILD REELS ${(sr && sr.wildReels) ? sr.wildReels.length : 0}`;
     return '';
   }
@@ -913,7 +926,8 @@
       <div class="etier"></div><div class="efx"></div>
       <div class="total"></div><div class="totx"></div>
       <div class="stats"><div><small>SPINS PLAYED</small><b>${played}</b></div><div><small>BEST SPIN</small><b>${xb(best)}</b></div></div>
-      <button class="press">BACK TO THE ROOFTOP</button>`,
+      <button class="press">BACK TO THE ROOFTOP</button>
+      <img class="scn-char" src="${AS.url('nate')}" alt="">`,   // roast 12-08 item 14: Nate stands on the end card too (where the intro shows him)
       { auto: 2200 + Math.min(4000, 1200 + bonusWin * 6) + 3200, bg: venueBg(venue),
         onTap: () => { if (cnt && !cnt.done) { cnt.finish(); return true; } return false; },
         // the return: the rooftop crossfades in under the card as it fades
@@ -928,7 +942,8 @@
       if (i === cur) return; cur = i; const t = steps[i], w = $('#scene .etier'), fx = $('#scene .efx'); if (!w) return;
       w.innerHTML = AS.has(t[3]) ? img(t[3], t[2]) : `<span>${t[2]}</span>`; w.dataset.t = t[1]; S.endTiers = (S.endTiers || []).concat(t[1]);
       w.animate([{ transform: 'scale(0.2) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
-      AU.tier(t[1]); react('hostess', 'bigwin'); react('nate', 'cheer'); if (fx) confetti(fx, Math.min(40, 18 + i * 8));
+      AU.tier(t[1]); react('hostess', 'bigwin'); react('nate', 'cheer');
+      const ch = $('#scene .scn-char'); if (ch) ch.animate([{ translate: '0 0' }, { translate: '0 -5%', offset: 0.35 }, { translate: '0 0.8%', offset: 0.7 }, { translate: '0 0' }], { duration: 520, easing: 'ease-out' });   // he hops on each tier step if (fx) confetti(fx, Math.min(40, 18 + i * 8));
     };
     S.endTiers = [];
     cnt = counter($('#scene .total'), bonusWin, Math.min(4000, 1200 + bonusWin * 6), undefined, showTier);
@@ -973,6 +988,8 @@
       await playSpin(sr, ctx);
       prevTotal = sr.total;
       best = Math.max(best, sr.pay);
+      // roast 12-08 item 3: a big bonus spin (20x and up) gets its own moment, a short gold plate and the BIG sting, not only a character reaction
+      if (sr.pay >= 20 && !sr.black) { AU.tier('BIG'); react('hostess', 'bigwin'); react('nate', 'cheer'); await banner('BIG HIT', xb(sr.pay) + ' · ' + (+sr.pay.toFixed(1)).toLocaleString('en-US') + 'x', 1300, 'neon nc-gold'); }
       setWin(sr.total);
       $('#bbTotal').textContent = 'BONUS ' + xb(sr.total - (ctx.roundStart || 0));
       $('#bbBuild').textContent = buildText(sr, venue);
@@ -995,7 +1012,7 @@
     board.classList.add('intro');
     await bonusEnd(venue, bonusWin, last.spin, best, ctx.paid || 1, () => restoreBase(baseBoard));
     ctx.celebrated = true;   // the end card carried the tier: no second card after it
-    board.classList.remove('intro'); settleIn();
+    board.classList.remove('intro'); settleIn(); lockInput(T(820));   // roast 12-08 item 8: SPIN waits until the rooftop board has settled in
     ctx.onSync = null; ctx.inBonus = false; bb.classList.remove('on'); clearBuild(); resetMeter(null);
   }
 
@@ -1006,6 +1023,7 @@
     const cost = bet() * P.cfg.prices[mode];
     if (S.balance < cost) { await banner('NOT ENOUGH', 'Lower the bet', 1000, 'neon nc-pink'); return; }
     S.busy = true; S.slam = false; hud();
+    $('#app').classList.toggle('blackRound', mode === 'BLACK');   // roast 12-08 item 6: the BLACK CARD spin plays on a gold-lit board (style.css)
     try {
       S.balance -= cost; setWin(0); hud();
       if (seed === undefined) seed = nextSeed();
@@ -1024,6 +1042,7 @@
         if (need.length) AS.queue(need, true);
       } catch (e) {}
       const ctx = { base: 0, spinWin: 0, roundStart: 0, paid: P.cfg.prices[mode] };
+      holdWin = rec[0].kind !== 'envelope' && rec[0].kind !== 'buy' && !rec[0].trigger && tierSteps(out.x, P.cfg.prices[mode]).length > 0;
       let i = 0;
       if (rec[0].kind === 'envelope') {
         await envelope(rec[0].venue); i = 1;
@@ -1047,6 +1066,11 @@
       S.balance += Math.floor(out.x * bet() * 100 + 1e-6) / 100;
       hud();
       if (!ctx.celebrated) await bigWin(out.x, P.cfg.prices[mode]);
+      if (holdWin) { holdWin = false; setWin(out.x); }
+      // roast 12-08 item 4: a one-spin buy (VIP SPIN, BLACK CARD) under the tier line still says what it paid against its price
+      const price = P.cfg.prices[mode];
+      if (!ctx.celebrated && out.x > 0 && price > 3 && !tierSteps(out.x, price).length && !['GUEST', 'BEACH', 'WAREHOUSE', 'VOLTA'].includes(mode))
+        await banner(xb(out.x), (+(out.x / price).toFixed(2)).toLocaleString('en-US') + 'x the buy price', 1500, 'neon nc-gold');
       S.tierCards = (S.tierCards || 0) + (!ctx.celebrated && tierSteps(out.x, P.cfg.prices[mode]).length ? 1 : 0);
       S.rounds++;
       if (['GUEST', 'BEACH', 'WAREHOUSE', 'VOLTA', 'VIP', 'BLACK'].includes(mode)) S.mode = 'BASE';
@@ -1054,7 +1078,7 @@
     // fix round 1 (judge 55 item 6): no blanket lock after a round. A plain round takes the next SPIN tap at once; every overlay
     // (card, scene, tier card, confirm) still locks presses as it closes (lockInput in each), so a press meant to skip one never spins.
     // A second tap can never double-spin: playRoundUI returns while S.busy, and a tap while busy is a slam.
-    finally { S.busy = false; S.slam = false; hud(); setTimeout(() => { if (!S.busy) resetMeter(null); }, 900); }   // the meter goes quiet once the round is over
+    finally { if (holdWin) { holdWin = false; setWin(winShown); } S.busy = false; S.slam = false; hud(); setTimeout(() => { if (!S.busy) { resetMeter(null); $('#app').classList.remove('blackRound'); } }, 900); }   // the meter goes quiet once the round is over
   }
   // fix round 2 (judge 55 item 5): the Guest List reveal. A drawn envelope (Recraft, style/recraft/final/env-*.png) shakes, the seal breaks and the
   // flap tears in two, a card slides out and shuffles BEACH / WAREHOUSE / VOLTA, slowing onto the venue. The venue is the engine's (rec[0].venue,

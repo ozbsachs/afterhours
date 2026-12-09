@@ -1174,3 +1174,53 @@ html.ah-bouncing #app .char.nate { opacity: 0; transition: none; }
    he stands a little higher in the scaled cases so his feet stay on screen (sizes.js now checks the intro character on all four sides) */
 @media (min-width: 1700px) and (min-height: 1000px) { #scene .scn-char { bottom: -11vh; } }
 @media (min-width: 2300px) and (min-height: 1300px) { #scene .scn-char { bottom: -9vh; } }
+
+/* bugfix 2026-12-08 (review round 4 item 8, "WILDWILD"): side-by-side winning WILDs popped to 1.18 until their letters touched. A WILD's pop
+   peaks at 1.07, so neighbours keep a gap; every other symbol keeps the house 1.18 pop. */
+#board .cell.win .sym.wild { animation-name: winPopW; }
+@keyframes winPopW { 0% { transform: scale(1); } 55% { transform: scale(1.07); } 100% { transform: scale(1); } }
+/* bugfix 2026-12-08 (review round 4 item 5): the NATE COLLECTS pill rose 30 px into the bottom row and covered a wristband value. It now
+   grows from its top edge and drifts down, so it stays at the board's foot for its whole life. */
+#popup { transform-origin: 50% 0; }
+/* improve 2026-12-08 (s7 line 5, Salt was the weakest idle: only the spoon moved). When the spoon dips (62% of its 4.6 s loop) three grains
+   roll off the top of the pile and fade, sized by --amp like the other idles. Win and act moves override this (more specific rules). */
+.p-salt .gl.gi { box-shadow: 0 0 2px var(--gold-lt); animation: saltRoll 4.6s ease-in infinite; animation-delay: calc(var(--d, 0s) + var(--gd)); }
+@keyframes saltRoll { 0%, 60% { opacity: 0; transform: translate(0, 0) scale(0); }
+  65% { opacity: 1; transform: translate(calc(var(--gx) * 1.2), 40%) scale(calc(0.45 + var(--amp, 1) * 0.1)); }
+  84% { opacity: 0.85; transform: translate(calc(var(--gx) * 4), 420%) scale(calc(0.4 + var(--amp, 1) * 0.08)); }
+  92%, 100% { opacity: 0; transform: translate(calc(var(--gx) * 5), 560%) scale(0.4); } }
+/* improve 2026-12-08 (roast item 1): on desktop the SPIN button slid up to 52 px sideways as the win, balance, bet cost or armed mode changed
+   (the three clusters sat in auto columns around the centre). Now the WIN box has a fixed width in the centre column, the left cluster grows
+   leftward from it and the right cluster is pinned to its right edge; the bet block keeps one width and the mode price no longer takes space
+   in the row. Numbers use tabular digits so a count-up does not jitter. sizes.js checks SPIN stays put. */
+#app.cast #hud { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+#app.cast #hudL { grid-column: 1; justify-self: end; } #app.cast #hudC { grid-column: 2; } #app.cast #hudR { grid-column: 3; justify-self: start; }
+#app.cast .val.win { width: clamp(150px, 14vw, 240px); box-sizing: border-box; }
+#app.cast .val.bet .bv { width: 6.4em; min-width: 6.4em; position: relative; }
+#app.cast .val.bet #cost { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.val b, .val.bet .bv b { font-variant-numeric: tabular-nums; }
+/* roast 12-08 item 13 (borderless rule): the VIP PASS landing ring was a hard 3 px gold circle. It is now a soft light wave with no drawn edge. */
+.cell .ring { border: 0; background: radial-gradient(circle, transparent 38%, rgb(var(--gold-rgb) / 0.55) 56%, rgb(var(--gold-rgb) / 0.18) 64%, transparent 72%); box-shadow: none; filter: blur(1.5px); }
+/* roast 12-08 item 6: the BLACK CARD spin is the priciest buy but its board (mostly A, K, Q by the locked math) read as the cheapest. For that
+   one round the board is gold-lit (an inner gold edge and glow) and the x100 wild's badge pulses gold. CSS only; no symbol or math change. */
+#app.blackRound #board { box-shadow: inset 0 0 0 2px rgb(var(--gold-rgb) / 0.6), inset 0 0 calc(var(--cell) * 0.5) rgb(var(--gold-rgb) / 0.3); transition: box-shadow 0.5s; }
+#app.blackRound .sym.wild .mult { animation: brGold 0.8s ease-in-out infinite alternate; }
+@keyframes brGold { from { filter: drop-shadow(0 0 2px var(--gold)); } to { filter: drop-shadow(0 0 12px var(--gold)) brightness(1.25); } }
+/* roast 12-08 item 2: the big win card was a near-black screen with Nate and the hostess shaded out under it. On desktop (cast layout, the
+   two of them stand beside the board) the cast now stands in front of the card's shade and cheers each tier step; the board fades out under the
+   card instead. The stage takes no taps while the card is up, so a tap still reaches the card. The amount is bigger on every size. */
+#app.cast #machine { transition: opacity 0.28s ease-out; }
+#app.cast.tierOn #stage { z-index: 45; pointer-events: none; }
+#app.cast.tierOn #machine { opacity: 0; }
+#app.cast.tierOn #stage *, #app.cast.tierOn #machine * { pointer-events: none !important; }
+#tier .tamt { font-size: clamp(48px, 12vmin, 140px); }
+/* roast 12-08 item 5 (polish bar line 10): the FEATURES tiles were typed text on grey. Each tile now shows the game's own art: the drawn piece
+   that stands for the mode at its left (VIP PASS for HYPE, a special for VIP SPIN, the sealed envelope, the venue's own symbol, the Black Card)
+   and, for the three venue buys, that venue's drawn cover behind a dark wash so the text stays readable. */
+.modeItem:has(.mi) { padding-left: calc(12px + clamp(40px, 4.2vw, 58px)); }
+.modeItem .mi { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: clamp(36px, 3.9vw, 54px); height: calc(100% - 12px); max-height: 64px; object-fit: contain;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mc) 60%, transparent)) drop-shadow(0 2px 3px rgb(var(--night-rgb) / 0.8)); pointer-events: none; }
+.modeItem.hasbg { background: linear-gradient(90deg, rgb(var(--night-rgb) / 0.9) 30%, rgb(var(--night-rgb) / 0.55) 75%, rgb(var(--night-rgb) / 0.35)), var(--mbg) 60% 40% / cover no-repeat; }
+/* the name and price share the first row, the description gets the full width under them (the floated price ran into the text) */
+.modeItem { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; }
+.modeItem b { grid-column: 1; min-width: 0; } .modeItem .px { float: none; grid-column: 2; white-space: nowrap; } .modeItem small { grid-column: 1 / -1; }
