@@ -128,7 +128,12 @@
   const key = v => JSON.stringify(v);
   // VOLTA / Yacht wild reels: every cell on a wild reel shows WILD (VIP PASSES stay), whatever the record grid holds there (DIAGNOSIS 9)
   const WREELS = new Set();
-  const shown = (v, r) => { if (!WREELS.has(r)) return v; const s = sv(v); return (s === SCAT || s === BAND || s === 'blank' || s === WILD) ? v : WILD; };
+  // Oz 2026-12-10 ("if I get first and second it should always hit"): the board now shows exactly what the math holds. The math lands a wild reel
+  // full WILD on each spin's first drop, and its wilds pop and refill like any wild when they win; forcing every cell to WILD kept showing wild
+  // reels the math was no longer counting. The reel's frame dims (.spent) while its cells are not all wild, and lights again on the next landing.
+  const shown = (v, r) => v;
+  function wreelState() { for (const r of WREELS) { const f = document.getElementById('wr' + r); if (!f || !G[r]) continue;
+    f.classList.toggle('spent', G[r].some(v => { const s = sv(v); return s !== WILD && s !== SCAT; })); } }
 
   // ---------- board ----------
   const board = $('#board');
@@ -144,6 +149,7 @@
     const el = cells[r][h], was = sv(shown(G[r] && G[r][h], r)), d = shown(v, r);
     if (el.dataset.k !== key(d)) { paint(el, d); if (sv(d) === WILD && was !== WILD) buzzOn(el); }
     G[r][h] = v;
+    if (WREELS.has(r)) wreelState();
   }
   // the neon wild buzzes on (tube flicker), and a multiplier badge pops in after it
   function buzzOn(el) {
@@ -419,16 +425,40 @@
     $('#autoBtn').classList.toggle('on', AUTO.n > 0); $('#autoN').textContent = AUTO.n > 0 ? AUTO.n : '';
   }
   const MODE_ART = { HYPE: [null, 'sym-scatter'], VIP: [null, 'sym-spray'], GUEST: [null, 'env-closed'], BEACH: ['cover-beach', 'sym-band'], WAREHOUSE: ['cover-warehouse', 'sym-vinyl'], VOLTA: ['cover-volta', 'sym-wild'], BLACK: [null, 'sym-blackcard'] };
+  // FEATURES menu (Oz 2026-12-10, Time's Up layout): SPINS = modes that stay on and change every spin; BONUS BUYS = one-shot buys.
+  // A buy closes the menu, asks CONFIRM / CANCEL, and on CONFIRM plays the round straight away; afterwards the earlier spin mode is back.
+  const SPIN_MODES = ['BASE', 'HYPE'];
+  function closeModeMenu() { $('#modeMenu').classList.remove('on'); lockInput(300); }
+  async function buyFromMenu(m) {
+    if (S.busy || confirmOpen || P.cfg.prices[m] * bet() > S.balance) return;
+    const prev = S.mode; $('#modeMenu').classList.remove('on');
+    S.mode = m; hud();
+    const ok = await confirmBuy(m);
+    if (!ok) { S.mode = prev; hud(); return; }
+    let t = 0; while ((inputLocked() || overlayUp()) && t++ < 40) await new Promise(r => setTimeout(r, 50));   // confirmBuy's own 400 ms input lock
+    await playRoundUI(m);
+    S.mode = SPIN_MODES.includes(prev) ? prev : 'BASE'; hud();
+  }
   function buildModeMenu() {
     const list = $('#modeList'); list.innerHTML = '';
+    const sec = (title, cls) => { const s = document.createElement('section'); s.className = 'mmSec ' + cls; s.innerHTML = `<h3 class="mmSign">${title}</h3>`; const g = document.createElement('div'); g.className = 'mmGrid'; s.appendChild(g); list.appendChild(s); return g; };
+    const spins = sec('SPINS', 'mmSpins'), buys = sec('BONUS BUYS', 'mmBuys');
     for (const m of E.MODES) {
-      const b = document.createElement('button'); b.className = 'modeItem m-' + m + (m === S.mode ? ' sel' : ''); b.dataset.mode = m;   // m-*: the mode's neon colour (fix round 3)
-      // roast 12-08 item 5: each tile carries the game's own art (the venue cover behind, the drawn piece that stands for the mode at its right)
+      const price = P.cfg.prices[m], isSpin = SPIN_MODES.includes(m), cost = price * bet();
       const MA = MODE_ART[m] || [], bgU = MA[0] && AS.has(MA[0]) ? AS.url(MA[0]) : '', icU = MA[1] && AS.has(MA[1]) ? AS.url(MA[1]) : '';
-      if (bgU) { b.style.setProperty('--mbg', `url("${bgU}")`); b.classList.add('hasbg'); }
-      b.innerHTML = (icU ? `<img class="mi" src="${icU}" alt="" draggable="false">` : '') + `<b>${MODE_INFO[m][0]}</b><span class="px">${P.cfg.prices[m]}x &middot; ${fmt(P.cfg.prices[m] * bet())}</span><small>${MODE_INFO[m][1]}</small>`;
-      b.onclick = () => { S.mode = m; confirmedKey = ''; $('#modeMenu').classList.remove('on'); lockInput(300); hud(); };
-      list.appendChild(b);
+      const mult = price.toLocaleString('en-US') + 'x';
+      if (isSpin) {
+        const on = m === S.mode, b = document.createElement('button'); b.className = 'mmRow m-' + m + (on ? ' sel' : ''); b.dataset.mode = m;
+        b.innerHTML = (icU ? `<img class="mi" src="${icU}" alt="" draggable="false">` : '<span class="mi"></span>') + `<span class="tx"><b>${MODE_INFO[m][0]}</b><small>${MODE_INFO[m][1]}</small></span><span class="px">${price === 1 ? 'normal bet' : mult + ' &middot; ' + fmt(cost)}</span><span class="tg">${on ? 'ON' : 'OFF'}</span>`;
+        b.onclick = () => { S.mode = m; confirmedKey = ''; closeModeMenu(); hud(); };
+        spins.appendChild(b);
+      } else {
+        const can = cost <= S.balance, c = document.createElement('div'); c.className = 'mmCard m-' + m + (can ? '' : ' off'); c.dataset.mode = m;
+        if (bgU) { c.style.setProperty('--mbg', `url("${bgU}")`); c.classList.add('hasbg'); }
+        c.innerHTML = (icU ? `<img class="mi" src="${icU}" alt="" draggable="false">` : '') + `<b>${MODE_INFO[m][0]}</b><div class="pr"><span class="big">${fmt(cost)}</span><span class="mx">${mult}</span></div><small>${MODE_INFO[m][1]}</small><button class="mmBuy" type="button"${can ? '' : ' disabled'}>BUY</button>`;
+        c.querySelector('.mmBuy').onclick = e => { e.stopPropagation(); buyFromMenu(m); };
+        buys.appendChild(c);
+      }
     }
   }
 
@@ -865,10 +895,21 @@
     AU.cue('strobe-click', 'roll');
     for (let k = 0; k < 3; k++) { slots.forEach(e => e.classList.remove('lit')); await wait(ms * 0.45); slots.forEach(e => e.classList.add('lit')); await wait(ms); }
     if (ro.hit) return;
-    reelFlash(ro.reel); AU.cue('bouncer-thump'); slots.forEach(e => { e.classList.remove('lit'); e.classList.add('short'); setTimeout(() => e.classList.remove('short'), Math.max(500, T(900))); });
-    const t = document.createElement('div'); t.className = 'wreelTag shortTag'; t.textContent = 'SHORTED'; t.style.left = `calc(var(--cell) * ${ro.reel})`; $('#fx').appendChild(t); fitTag(t);
-    setTimeout(() => { if (!t.isConnected) return; t.classList.add('out'); setTimeout(() => t.remove(), 420); }, Math.max(700, T(1300)));
-    liveBuild(ctx); await wait(380);
+    // Oz 2026-12-10 ("make a visible blackout effect that shows they didn't go live"): a power surge (the reel flashes white, sparks jump off
+    // its top), then the reel's lights fail: the column flickers and drops to black with a dead-bulb SHORTED in it, holds, and the power
+    // comes back with the lights off.
+    AU.cue('bouncer-thump'); slots.forEach(e => { e.classList.remove('lit'); e.classList.add('short'); setTimeout(() => e.classList.remove('short'), Math.max(500, T(900))); });
+    const bo = document.createElement('div'); bo.className = 'blackout'; bo.style.left = `calc(var(--cell) * ${ro.reel})`;
+    bo.innerHTML = '<b>SHORTED</b>' + Array.from({ length: 7 }, (_, i) => `<i style="--sx:${((i - 3) * 14 + (Math.random() * 10 - 5)).toFixed(0)}px;--sy:${(-30 - Math.random() * 40).toFixed(0)}px;--sd:${(Math.random() * 0.08).toFixed(2)}s"></i>`).join('');
+    $('#fx').appendChild(bo);
+
+    anim(bo, [{ opacity: 0, background: 'rgb(255 255 255 / 0.55)' }, { opacity: 1, background: 'rgb(255 255 255 / 0.55)', offset: 0.06 },
+      { opacity: 1, background: 'rgb(6 4 10 / 0.9)', offset: 0.14 }, { opacity: 0.35, background: 'rgb(6 4 10 / 0.9)', offset: 0.2 },
+      { opacity: 1, background: 'rgb(6 4 10 / 0.9)', offset: 0.26 }, { opacity: 0.55, background: 'rgb(6 4 10 / 0.9)', offset: 0.31 },
+      { opacity: 1, background: 'rgb(6 4 10 / 0.92)', offset: 0.36 }, { opacity: 1, background: 'rgb(6 4 10 / 0.92)', offset: 0.82 },
+      { opacity: 0, background: 'rgb(6 4 10 / 0.92)' }], 1600).then(() => bo.remove());
+    shake(140, 4);
+    liveBuild(ctx); await wait(Math.max(380, T(700)));
   }
   function fillBlank(r, popped) {   // survivors of reel r compacted down, gaps as blanks
     const pop = new Set(popped.filter(p => p[0] === r).map(p => p[1])); const surv = [];
@@ -1368,7 +1409,7 @@
     bbRows = portrait ? 2 : 1;
     // cast (item 9): the three HUD clusters sit together under the board, so the characters' feet stay clear; the band under the cabinet
     // is the slab height (--big in the cast block of style.css) plus the bottom pad
-    const hudRes = cast ? Math.min(100, Math.max(64, H * 0.1)) + 20 : 0;
+    const hudRes = cast ? Math.min(116, Math.max(74, H * 0.115)) + 34 : 0;   // Oz 12-10: bigger slabs (--big in the OZ-12-10 LAYOUT block) and their gap
     // phone landscape (item 4): the logo moved into the left slab column, so the board takes the stage height; the characters keep a
     // small side each, and step out when keeping them would cost the board more than 12% of its size
     const sideOf = noChars => short ? (noChars ? 0 : Math.max(128, w * 0.22)) : portrait ? 0 : cast ? Math.max(2 * 220, W * 0.38) : Math.max(220, w * 0.42);
@@ -1398,6 +1439,14 @@
       set('--hostH', Math.min(H * 0.93, (gap - 4 - 14) / 0.368));
     }
     fitAll();
+    // Oz 2026-12-10 ("center the slot so it is in the middle of all screen types"): desktop, the cabinet (with room kept for the bonus bar, so
+    // nothing jumps when a bonus starts) and the HUD under it are one block, centred top to bottom in the window
+    const R = document.documentElement.style;
+    if (cast) {
+      const hudH = $('#hud').offsetHeight || hudRes, gapH = Math.round(Math.max(10, H * 0.014)), blockH = cabH(cell) + bbH(cell) + gapH + hudH;
+      const top = Math.max(8, Math.round((H - blockH) / 2));
+      R.setProperty('--machTop', top + 'px'); R.setProperty('--hudTop', Math.round(top + cabH(cell) + bbH(cell) + gapH) + 'px');
+    } else { R.removeProperty('--machTop'); R.removeProperty('--hudTop'); }
     placeCues();
   }
   // shrink-to-fit (fix round 1, items 2 and 9): a one-line text that would overflow its box shrinks its font (never below min px)
@@ -1590,20 +1639,34 @@
   const splashWanted = Q.has('splash') || (store.get(SPLASH_KEY) !== '1' && !['debug', 'seed', 'nosplash'].some(k => Q.has(k)));
   if (SP && splashWanted) SP.classList.add('on');
   const spOn = () => !!SP && SP.classList.contains('on');
-  function splashProg(f) { const i = spOn() && SP.querySelector('.spbar i'); if (i) i.style.width = Math.round(Math.min(1, f) * 100) + '%'; }
+  function splashProg(f) { try { window.AHLoader && window.AHLoader.prog(f); } catch (e) {} const i = spOn() && SP.querySelector('.spbar i'); if (i) i.style.width = Math.round(Math.min(1, f) * 100) + '%'; }
   function splashArt() {
+    try { AS.has('logo') && window.AHLoader && window.AHLoader.logo(AS.url('logo')); } catch (e) {}
     if (!spOn()) return;
     if (AS.url('bg-rooftop')) SP.querySelector('.spbg').style.backgroundImage = `url("${AS.url('bg-rooftop')}")`;
     SP.querySelectorAll('img[data-sp]').forEach(i => { const u = AS.url(i.dataset.sp); if (u) i.src = u; else i.remove(); });
     if (AS.has('logo')) SP.querySelector('.splogo').innerHTML = `<img src="${AS.url('logo')}" alt="AFTERHOURS">`;
   }
-  function splashReady() { if (!spOn()) return; splashProg(1); SP.classList.add('ready'); SP.querySelector('.spbar span').textContent = 'READY';
+  function splashReady() { try { window.AHLoader && window.AHLoader.done(); } catch (e) {} if (!spOn()) return; splashProg(1); SP.classList.add('ready');
     const go = SP.querySelector('.go'); go.disabled = false; try { go.focus({ preventScroll: true }); } catch (e) {} }
   function splashClose() { if (!spOn() || !SP.classList.contains('ready') || SP.classList.contains('out')) return; lockInput(600); SP.classList.add('out');
     try { AU.logo && AU.logo(); } catch (e) {}   // fix round 4: the logo sting (the motif shared with the trigger and the tier stings)
     setTimeout(() => SP.classList.remove('on', 'out'), 460); }
   if (SP) {
     SP.querySelector('.go').addEventListener('click', e => { e.stopPropagation(); splashClose(); });
+    // Oz 2026-12-10: the cards pop in once the Hooligans ident has faded (or at once when there is no ident: QA links)
+    const showCards = () => SP.classList.add('shown');
+    if (window.AHLoader && window.AHLoader.up()) addEventListener('ah:shown', showCards, { once: true }); else showCards();
+    // the cards are interactive (Time's Up splash): they tilt toward the pointer, and a tap or click pops them; a tap anywhere else continues
+    SP.querySelectorAll('.spcard').forEach(c => {
+      c.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = c.getBoundingClientRect();
+        c.style.setProperty('--rx', ((0.5 - (e.clientY - r.top) / r.height) * 10).toFixed(2) + 'deg'); c.style.setProperty('--ry', (((e.clientX - r.left) / r.width - 0.5) * 12).toFixed(2) + 'deg'); });
+      c.addEventListener('pointerleave', () => { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); });
+      c.addEventListener('click', e => { e.stopPropagation(); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); try { AU.click && AU.click(); } catch (e2) {} });
+      c.addEventListener('animationend', e => { if (e.animationName === 'spTapPop') c.classList.remove('pop'); });
+    });
+    SP.addEventListener('click', e => { if (e.target.closest('.spskip')) return; splashClose(); });
+    addEventListener('keydown', e => { if (!spOn() || !SP.classList.contains('ready') || (window.AHLoader && window.AHLoader.up())) return; if (['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); splashClose(); }, true);
     const cb = SP.querySelector('.spskip input'); cb.checked = store.get(SPLASH_KEY) === '1'; cb.addEventListener('change', () => store.set(SPLASH_KEY, cb.checked ? '1' : '0'));
   }
   Object.defineProperty(window.AH, 'splashUp', { get: spOn }); window.AH.continue = splashClose;
@@ -1623,7 +1686,7 @@
     // + the Guest List envelope and its title (66-preload-rigs): a VIP trigger can land on the very first spin, and it opens on that card
     const FIRST = [...SYMS, 'bg-rooftop', 'nate', 'hostess', 'logo', 'tier-drop', 'splash-bouncer', ...FIRST_TRIGGER]; let got = 0;   // fix round 2: + splash art, one tick of the load bar each
     await Promise.all(FIRST.map(n => AS.preload([n]).then(() => splashProg(0.1 + 0.6 * (++got / FIRST.length)))));
-    try { await loadEngine(); } catch (e) { $('#loading').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; if (spOn()) SP.querySelector('.spbar span').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; console.error(e); return; }
+    try { await loadEngine(); } catch (e) { $('#loading').textContent = 'ENGINE FAILED TO LOAD: ' + e.message; try { window.AHLoader && window.AHLoader.fail('Engine failed to load'); } catch (e2) {} console.error(e); return; }
     splashProg(0.75);
     initBoard(); layout(); hud(); resetMeter(null);
     // 66-preload-rigs: Nate and the hostess mount and warm (one hidden render of every move), the Bouncer loads and warms (every pose), all
@@ -1644,6 +1707,8 @@
     // special icons), then everything else. Sounds stay deferred (js/audio.js starts them at AH.ready).
     const REST = Object.keys(AS.MAP || {}).filter(n => n !== 'font' && AS.has(n) && !FIRST.includes(n));
     const PRIO = /^(cover-|bg-|title-|tier-|sym-(salt|laser|bouncer|spray)$)/;
-    AS.queue(REST.filter(n => PRIO.test(n))); AS.queue(REST.filter(n => !PRIO.test(n)));
+    // Oz 2026-12-10: wait for the Hooligans ident to finish first, so the background decode never stutters its spray
+    const rest = () => { AS.queue(REST.filter(n => PRIO.test(n))); AS.queue(REST.filter(n => !PRIO.test(n))); };
+    if (window.AHLoader && AHLoader.up()) addEventListener('ah:shown', () => setTimeout(rest, 400), { once: true }); else rest();
   })();
 })();
