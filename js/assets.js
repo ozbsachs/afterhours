@@ -14,7 +14,7 @@
     'sym-model-open': null, 'sym-model-glass': null, 'sym-champagne-base': null, 'sym-champagne-spoon': null,
     'sym-a': S('a'), 'sym-k': S('k'), 'sym-q': S('q'), 'sym-j': S('j'), 'sym-10': S('10'), 'sym-wild': S('wild'),
     // specials (null: drawn by CSS until the art is in)
-    'sym-scatter': null, 'sym-band': null, 'sym-glowstick': null, 'sym-blackcard': null,
+    'sym-scatter': null, 'sym-band': null, 'sym-glowstick': null, 'sym-blackcard': null, 'sym-nate': null,   // bonus v4 12-09: the Beach collector
     'sym-salt': null, 'sym-laser': null, 'sym-bouncer': null, 'sym-spray': null,
     // venue backgrounds (a venue with no art of its own wears the rooftop with its colour tint)
     'bg-rooftop': 'assets/bg-rooftop.jpg', 'bg-beach': null, 'bg-warehouse': null, 'bg-volta': null, 'bg-yacht': null,

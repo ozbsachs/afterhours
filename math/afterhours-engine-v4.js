@@ -52,8 +52,16 @@
 //    In Yacht 4+ scatters = +5 spins. A bonus never runs more than 100 spins (guard; never reached in sims).
 'use strict';
 
-const R = 6, H = 4, C = 24, NP = 10, WILD = 10, SCAT = 11, BAND = 12;
-const NAMES = ['Model', 'Champagne Bucket', 'VIP Wristband Stack', 'Vinyl Record', 'Neon Sunglasses', 'A', 'K', 'Q', 'J', '10', 'Wild', 'VIP Pass', 'Cash Wristband'];
+// ---- v4 (2026-12-09, _process/75-bonus-v4-spec.md; Oz: VOLTA 1 in 3 per lit reel, Beach collect with Nate, Bouncer, friends; Yacht shown) ----
+//  Beach COLLECT (set key collect: true): wristbands land and stick but no longer pay by themselves. Each spin, in order: bands land ->
+//    "she brought her friends" (friendsP: 2 + friendsW extra bands) -> Bouncer band upgrade (bandUpP: one band moves one step up bandV;
+//    at or above the top it is x1.5) -> NATE may land (nateP; symbol 13, holds one free cell for this spin only) -> specials, tumbles ->
+//    Nate collects every band on the board x nateX (bands stay). LAST CALL (lastCall, default on): a bonus spin that ends the bonus with
+//    no Nate gets one collect. Beach -> Warehouse upgrade: one collect, then the bands clear.
+//  VOLTA STROBE roll (wrRoll < 1): a fully lit eligible reel rolls; hit = wild reel, miss = its 4 lights go dark (it can light again).
+//    wrMax caps live wild reels. wrRoll 1 (the default) = v3 exactly, no RNG drawn.
+const R = 6, H = 4, C = 24, NP = 10, WILD = 10, SCAT = 11, BAND = 12, NATE = 13;
+const NAMES = ['Model', 'Champagne Bucket', 'VIP Wristband Stack', 'Vinyl Record', 'Neon Sunglasses', 'A', 'K', 'Q', 'J', '10', 'Wild', 'VIP Pass', 'Cash Wristband', 'Nate'];
 const LADDER = [1, 2, 3, 4, 5, 10, 15, 20, 25, 50, 75, 100, 250];   // index 0 = plain
 const VENUES = ['Rooftop', 'Beach', 'Warehouse', 'VOLTA', 'Yacht'];
 const SPECIALS = ['bouncer', 'glowstick', 'saltShaker', 'laser', 'champagneSpray', 'neonWild', 'blackCard'];
@@ -104,6 +112,8 @@ function prepSet(s, name) {
     bass: venue === 2 || venue === 4, strobe: venue === 3 || venue === 4, bands: venue === 1, bassStart: s.bassStart || 1,
     spins: s.spins || 10, pb: s.pb || 0, b1: s.b1 || 0, bmax: s.bmax || 12, bandV: Float64Array.from(s.bandV || [1]), bandW: cdfOf(s.bandW || [1]),
     floorX: s.floorX || 0, floorTries: s.floorTries || 1000,
+    collect: venue === 1 && !!s.collect, nateP: s.nateP || 0, nateX: s.nateX || 2, bandUpP: s.bandUpP || 0, friendsP: s.friendsP || 0, friendsW: cdfOf(s.friendsW || [1, 1, 1]), lastCall: s.lastCall !== false,
+    wrRoll: s.wrRoll == null ? 1 : s.wrRoll, wrMax: s.wrMax || R,
     bouncerNoLow: !!s.bouncerNoLow, neonR: s.neonReels ? Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => s.neonReels.includes(r) ? 1 : 0)) : null, wr: Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => (s.wr || [1, 2]).includes(r) ? 1 : 0)), next: s.next || null, retrig: s.retrig || 5,
   };
   S.dcdf = cdfOf(s.twDrop || tw); S.lut = lutOf(S.cdf); S.tlut = lutOf(S.tcdf); S.nlut = lutOf(S.ncdf); S.dlut = lutOf(S.dcdf);
@@ -300,19 +310,22 @@ class Game {
       const v = raw * m;
       st.pay += v;
       if (st.phase) st.enc += v; else { st.pre += raw; st.extra += raw * (m - 1); }
-      let lit = null, newReels = null;
+      let lit = null, newReels = null, rolls = null, shorted = null;
       if (S.strobe) {
         const L = this.lit, mk = this.mk;
         for (let i = 0; i < C; i++) if (mk[i] && !L[i]) { L[i] = 1; if (st.rec) (lit || (lit = [])).push([(i / H) | 0, i % H]); }
-        for (let r = 0; r < R; r++) if (S.wr[r] && !this.wreel[r] && L[r * H] && L[r * H + 1] && L[r * H + 2] && L[r * H + 3]) {
-          this.wreel[r] = 1; for (let h = 0; h < H; h++) { const i = r * H + h; this.mk[i] = 0; if (this.sym[i] !== SCAT) { this.sym[i] = WILD; if (this.wm[i] < 1) this.wm[i] = 1; } }
+        let nw = 0; for (let r = 0; r < R; r++) nw += this.wreel[r];
+        for (let r = 0; r < R; r++) if (S.wr[r] && !this.wreel[r] && nw < S.wrMax && L[r * H] && L[r * H + 1] && L[r * H + 2] && L[r * H + 3]) {
+          if (S.wrRoll < 1) { const hit = this.rng() < S.wrRoll; if (st.rec) (rolls || (rolls = [])).push({ reel: r, hit });
+            if (!hit) { for (let h = 0; h < H; h++) L[r * H + h] = 0; if (st.rec) (shorted || (shorted = [])).push(r); continue; } }
+          nw++; this.wreel[r] = 1; for (let h = 0; h < H; h++) { const i = r * H + h; this.mk[i] = 0; if (this.sym[i] !== SCAT) { this.sym[i] = WILD; if (this.wm[i] < 1) this.wm[i] = 1; } }
           if (st.rec) (newReels || (newReels = [])).push(r);
         }
       }
       if (st.rec) {
         const popped = []; for (let i = 0; i < C; i++) if (this.mk[i] && !this.fx[i]) popped.push([(i / H) | 0, i % H]);
         st.steps.push({ step: st.step, phase: st.phase ? 'encore' : 'spin', grid: before, wins: det, raw, mult: m, pay: v, drop: dropHit ? { hit: true, value: st.dv } : null,
-          dropLive: st.step >= S.dropAt || (S.bass && this.bassLive), bassLevel: S.bass && this.bassLive ? LADDER[this.bassIdx] : null, popped, lit, newWildReels: newReels });
+          dropLive: st.step >= S.dropAt || (S.bass && this.bassLive), bassLevel: S.bass && this.bassLive ? LADDER[this.bassIdx] : null, popped, lit, newWildReels: newReels, ...(rolls ? { strobeRolls: rolls } : {}), ...(shorted ? { shorted } : {}) });
       }
       if (st.step >= S.dropAt) this.refill(S, S.dcdf, S.dlut, scat); else this.refill(S, S.tcdf, S.tlut, scat);
     }
@@ -321,7 +334,7 @@ class Game {
   // ---- one spin with settings S. o.scat: scatters may land; o.first: first spin of a bonus. Fills this.st.
   spin(S, o, rs) {
     const st = this.st, rng = this.rng;
-    st.pay = st.pre = st.extra = st.enc = st.band = 0; st.step = 0; st.dv = 1; st.phase = 0; st.mask = 0; st.black = false; st.encore = 0; st.drops = 0;
+    st.pay = st.pre = st.extra = st.enc = st.band = 0; st.nate = 0; st.nateCell = -1; st.step = 0; st.dv = 1; st.phase = 0; st.mask = 0; st.black = false; st.encore = 0; st.drops = 0;
     st.rec = !!rs; st.steps = rs ? [] : null;
     const k = o.scat && S.kOn ? draw(rng, S.kcdf) : 0;
     this.fill(S);
@@ -332,6 +345,17 @@ class Game {
       let landed = 0;
       for (let i = 0; i < C && nb < S.bmax; i++) if (!this.fx[i] && this.sym[i] !== SCAT && rng() < S.pb) { this.setBand(S, i); nb++; landed++; if (rs) (newBands || (newBands = [])).push(i); }
       if (o.first) while (landed < S.b1 && nb < S.bmax) { const nf = this.freeCells(false); if (!nf) break; const i = this.free[(rng() * nf) | 0]; this.setBand(S, i); nb++; landed++; if (rs) (newBands || (newBands = [])).push(i); }
+    }
+    let friends = null, bandUp = null;
+    if (S.collect) {
+      let nb = 0; for (let i = 0; i < C; i++) if (this.sym[i] === BAND) nb++;
+      if (S.friendsP > 0 && rng() < S.friendsP) { const n = 2 + draw(rng, S.friendsW); friends = [];
+        for (let j = 0; j < n && nb < S.bmax; j++) { const nf = this.freeCells(false); if (!nf) break; const i = this.free[(rng() * nf) | 0]; this.setBand(S, i); nb++; friends.push(i); }
+        if (newBands) friends.forEach(i => newBands.push(i)); else if (rs) newBands = friends.slice(); }
+      if (S.bandUpP > 0 && nb > 0 && rng() < S.bandUpP) { let k = (rng() * nb) | 0, i = 0; for (; i < C; i++) if (this.sym[i] === BAND && k-- === 0) break;
+        const from = this.bv[i]; let to = from * 1.5; for (let j = 0; j < S.bandV.length; j++) if (S.bandV[j] > from + 1e-9) { to = S.bandV[j]; break; }
+        this.bv[i] = to; bandUp = { cell: i, from, to }; }
+      if (S.nateP > 0 && rng() < S.nateP) { const nf = this.freeCells(false); if (nf) { const i = this.free[(rng() * nf) | 0]; this.sym[i] = NATE; this.wm[i] = 0; this.fx[i] = 1; st.nateCell = i; } }
     }
     const landedGrid = rs ? grid(this) : null;
     const sl = rs ? [] : null;
@@ -356,11 +380,14 @@ class Game {
       st.encore = n >= 3 ? 2 : 1;
       if (rs) enc = { reels, grid: eg, scatters: n, bonus: n >= 3 };
     }
-    if (S.bands) { let b = 0; for (let i = 0; i < C; i++) if (this.sym[i] === BAND) b += this.bv[i]; st.band = b; st.pay += b; }
+    if (S.bands && !S.collect) { let b = 0; for (let i = 0; i < C; i++) if (this.sym[i] === BAND) b += this.bv[i]; st.band = b; st.pay += b; }
+    if (S.collect && st.nateCell >= 0) { st.nate = this.bandSum() * S.nateX; st.pay += st.nate; }
     st.nsc = n;
-    if (rs) rs.push(this.spinRec(S, o, { landed: landedGrid, specials: sl, afterSpecials, encore: enc, newBands }));
+    if (rs) rs.push(this.spinRec(S, o, { landed: landedGrid, specials: sl, afterSpecials, encore: enc, newBands, friends, bandUp }));
+    if (st.nateCell >= 0) { const i = st.nateCell; this.sym[i] = 0; this.fx[i] = 0; }   // Nate holds his cell for this spin only
     return st;
   }
+  bandSum() { let b = 0; for (let i = 0; i < C; i++) if (this.sym[i] === BAND) b += this.bv[i]; return b; }
   setBand(S, i) { this.sym[i] = BAND; this.wm[i] = 0; this.fx[i] = 1; this.bv[i] = S.bandV[draw(this.rng, S.bandW)]; }
   spinRec(S, o, x) {
     const st = this.st, bands = [], wilds = [];
@@ -369,14 +396,20 @@ class Game {
     const out = { kind: o.kind, venue: VENUES[S.venue], grid: x.landed, specials: x.specials, gridAfterSpecials: x.afterSpecials || null,
       steps: st.steps, stepReached: st.step, fullDrop: st.step >= S.dropAt, dropValue: st.step >= S.dropAt ? st.dv : null,
       encore: x.encore || null, scatters: st.black ? 0 : this.countScat(), black: st.black, finalGrid: grid(this) };
-    if (S.bands) { out.wristbands = bands; out.collected = st.band; }
+    if (S.bands && !S.collect) { out.wristbands = bands; out.collected = st.band; }
+    if (S.collect) { const rc = i => ({ reel: (i / H) | 0, row: i % H });
+      if (x.bandUp) bands.forEach(b => { if (b.reel * H + b.row === x.bandUp.cell) { b.upgraded = true; b.from = x.bandUp.from; b.to = x.bandUp.to; } });
+      out.wristbands = bands; out.collected = st.nate;
+      out.friends = x.friends && x.friends.length ? x.friends.map(rc) : null;
+      out.bandUp = x.bandUp ? Object.assign(rc(x.bandUp.cell), { from: x.bandUp.from, to: x.bandUp.to }) : null;
+      out.nate = st.nateCell >= 0 ? Object.assign(rc(st.nateCell), { collected: st.nate, x: S.nateX, lastCall: false }) : null; }
     if (S.strobe) { out.litCells = lit; out.wildReels = [0, 1, 2, 3, 4, 5].filter(r => this.wreel[r]); }
     if (S.bass) out.bassLevel = this.bassLive ? LADDER[this.bassIdx] : null;
     return Object.assign(out, o.extra || {});
   }
 }
 function lutOrNull(S) { if (!S._flut) S._flut = lutOf(S.force); return S._flut; }
-function grid(g) { const out = []; for (let r = 0; r < R; r++) { const col = []; for (let h = 0; h < H; h++) { const i = r * H + h; const s = g.sym[i]; col.push(s === WILD && g.wm[i] > 1 ? { s, mult: g.wm[i] } : s === BAND ? { s, value: g.bv[i] } : s); } out.push(col); } return out; }
+function grid(g) { const out = []; for (let r = 0; r < R; r++) { const col = []; for (let h = 0; h < H; h++) { const i = r * H + h; const s = g.sym[i]; col.push(s === WILD && g.wm[i] > 1 ? { s, mult: g.wm[i] } : s === BAND ? { s, value: g.bv[i] } : s); } out.push(col); } return out; }   // NATE shows as 13
 
 const floor2 = x => Math.floor(x * 100 + 1e-7) / 100;
 
@@ -396,18 +429,22 @@ function bonus(g, P, name, start, rec) {
     if (st.black) { tot = cap; path = 'bonusBlack'; black = true; }
     else { tot += st.pay; if (tot >= cap) { tot = cap; path = 'bonusCap'; } }
     if (g.bassLive && LADDER[g.bassIdx] > bassTop) bassTop = LADDER[g.bassIdx];
-    let change = null, add = 0;
+    let change = null, add = 0, lastCall = 0, upCollect = 0;
     if (!path) {
       const n = st.nsc;
       if (n >= 4 && S.next) {
-        const from = S.venue; S = P.sets[S.next]; upgrades++; change = { from: VENUES[from], to: VENUES[S.venue] };
+        const from = S.venue; if (S.collect) { upCollect = g.bandSum() * S.nateX; tot += upCollect; }
+        S = P.sets[S.next]; upgrades++; change = { from: VENUES[from], to: VENUES[S.venue] };
         if (from === 1) { for (let i = 0; i < C; i++) if (g.sym[i] === BAND) { g.fx[i] = 0; g.bv[i] = 0; g.sym[i] = 0; } }   // wristbands paid out, cleared
         if (from === 2) { g.bassLive = false; g.bassIdx = 0; }
         if (S.bass) { g.bassLive = true; g.bassIdx = S.bassStart; }   // Warehouse / Yacht: Bass starts at x2 (Yacht keeps lit cells and wild reels)
         if (S.venue === 3 && from !== 3) { g.lit.fill(0); g.wreel.fill(0); }
       } else if (n >= 3) { left += S.retrig; add = S.retrig; retrigs++; }
+      if (S.collect && S.lastCall && left === 0 && !change && st.nateCell < 0) { lastCall = g.bandSum() * S.nateX; tot += lastCall; }
+      if (tot >= cap) { tot = cap; path = 'bonusCap'; }
+      if (change && upCollect) change.collected = upCollect;
     }
-    if (rec) { const sr = rs[0]; Object.assign(sr, { spin: played, spinsLeft: left, pay: floor2(tot) - floor2(before), total: floor2(tot), retrigger: add ? { add } : null, venueChange: change }); rec.push(sr); }
+    if (rec) { const sr = rs[0]; Object.assign(sr, { spin: played, spinsLeft: left, pay: floor2(tot) - floor2(before), total: floor2(tot), retrigger: add ? { add } : null, venueChange: change }); if (lastCall) sr.nate = { reel: null, row: null, collected: lastCall, x: S.nateX, lastCall: true }; rec.push(sr); }
     if (path) break;
   }
   let wr = 0; for (let r = 0; r < R; r++) wr += g.wreel[r];
@@ -458,4 +495,4 @@ function playRound(g, P, mode, rec) {
 function mathHash(doc) { return require('crypto').createHash('sha256').update(JSON.stringify({ cfg: doc.cfg, cal: doc.cal })).digest('hex').slice(0, 16); }
 
 module.exports = { Game, prepare, playRound, baseRound, bonus, makeRng, draw, cdfOf, mathHash, floor2, grid,
-  R, H, C, NP, WILD, SCAT, BAND, NAMES, LADDER, VENUES, SPECIALS, MODES };
+  R, H, C, NP, WILD, SCAT, BAND, NATE, NAMES, LADDER, VENUES, SPECIALS, MODES };

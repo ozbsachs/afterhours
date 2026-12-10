@@ -5,7 +5,7 @@
 (() => {
   const Q = new URLSearchParams(location.search);
   const $ = s => document.querySelector(s);
-  const R = 6, H = 4, WILD = 10, SCAT = 11, BAND = 12;
+  const R = 6, H = 4, WILD = 10, SCAT = 11, BAND = 12, NATE = 13;   // NATE: the Beach collector (bonus v4, _process/75-bonus-v4-spec.md)
   let E, P;                                  // engine module, prepared math
   const MODE_INFO = {
     BASE: ['BASE', 'The night as it comes'],
@@ -19,10 +19,10 @@
   };
   const VENUE_INFO = {
     Rooftop: ['ROOFTOP BAR', ''],
-    Beach: ['BEACH', 'WRISTBANDS', 'Cash wristbands stick where they land. Nate collects every one at the end of every spin.'],
+    Beach: ['BEACH', 'WRISTBANDS', 'Wristbands pile up. The Bouncer bumps them, the girls bring more, and Nate collects them all at x2.'],
     Warehouse: ['WAREHOUSE', 'BASS DROP', 'The drop never resets. Every drop moves the Bass up one rung, all bonus long.'],
-    VOLTA: ['VOLTA', 'STROBE', 'Winning cells light up. Light all of reel 2 or 3 and it turns WILD for the rest of the bonus.'],
-    Yacht: ['THE YACHT', 'AFTERPARTY', 'Bass Drop and Strobe together, and the Black Card lands more often.'],
+    VOLTA: ['VOLTA', 'STROBE', 'Light a whole reel and roll the lights: 1 in 3 it turns WILD, or it shorts out and you light it again.'],
+    Yacht: ['THE YACHT', 'AFTERPARTY', '6 VIP PASSES. Bass Drop and Strobe together, and the Black Card lands more often.'],
   };
   const SPECIAL_INFO = {
     bouncer: ['BOUNCER', 'Throws out every card symbol'],
@@ -108,7 +108,7 @@
   }
   // each symbol's own colour: its win glow and its pop particles. Colours are the palette vars in style.css :root (one place), never hex here.
   const COL = ['var(--pink)', 'var(--gold)', 'var(--teal)', 'var(--mag)', 'var(--cyan)', 'var(--mag)', 'var(--cyan)', 'var(--yellow)', 'var(--blue)', 'var(--pink)'];
-  const colOf = s => s >= 0 && s <= 9 ? COL[s] : s === WILD ? 'var(--cyan)' : s === SCAT ? 'var(--gold)' : s === BAND ? 'var(--mag)' : s === 'glow' ? 'var(--teal)' : 'var(--gold)';
+  const colOf = s => s >= 0 && s <= 9 ? COL[s] : s === WILD ? 'var(--cyan)' : s === SCAT ? 'var(--gold)' : s === BAND ? 'var(--mag)' : s === NATE ? 'var(--gold)' : s === 'glow' ? 'var(--teal)' : 'var(--gold)';
   const img = (name, alt) => `<img src="${AS.url(name)}" alt="${alt}" draggable="false">`;
   const art = (name, lbl, cls, extra = '') => `<div class="sym art ${cls}">${img(name, lbl)}<b class="lbl dbg">${lbl}</b>${extra}</div>`;
   function symHTML(v) {
@@ -122,6 +122,7 @@
     if (s === SCAT) return AS.has('sym-scatter') ? art('sym-scatter', 'VIP PASS', 'scat img') : '<div class="sym scat"><span class="glyph">VIP<br>PASS</span></div>';
     // the cash value is drawn by code over the band art
     if (s === BAND) return AS.has('sym-band') ? art('sym-band', 'CASH BAND', 'band img', `<span class="val">${xb(v.value)}</span>`) : `<div class="sym band"><span class="glyph">CASH BAND</span><span class="val">${xb(v.value)}</span></div>`;
+    if (s === NATE) return AS.has('sym-nate') ? art('sym-nate', 'NATE', 'nate img') : '<div class="sym nate"><span class="glyph">NATE<br>x2</span></div>';
     return `<div class="sym neon"><span class="glyph">?</span></div>`;
   }
   const key = v => JSON.stringify(v);
@@ -758,9 +759,14 @@
     resetMeter(bassStart);
     AU.spinStart();
     await dropIn(sr.grid);
-    if (sr.wristbands) { const nw = sr.wristbands.filter(b => b.new); if (nw.length) AU.cue('wristband-snap', nw.length);
+    const friendSet = new Set((sr.friends || []).map(c => c.reel * H + c.row));
+    if (sr.wristbands) { const nw = sr.wristbands.filter(b => b.new && !friendSet.has(b.reel * H + b.row)); if (nw.length) AU.cue('wristband-snap', nw.length);
       for (const b of nw) anim(cells[b.reel][b.row], [{ transform: 'scale(1.5)', filter: 'brightness(2)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], 500);
       if (nw.length) await wait(500); }
+    if (sr.friends && sr.friends.length) await friendsMoment(sr.friends);
+    if (sr.bandUp) await bandUpMoment(sr.bandUp);
+    if (sr.nate && !sr.nate.lastCall && cells[sr.nate.reel]) { const c = cells[sr.nate.reel][sr.nate.row]; AU.cue('glass-clink', 'nate'); react('nate', 'point');
+      await anim(c, [{ transform: 'scale(0.3) rotate(-12deg)', filter: 'brightness(2.2)' }, { transform: 'scale(1.18) rotate(4deg)', filter: 'brightness(1.5)', offset: 0.6 }, { transform: 'scale(1)', filter: 'brightness(1)' }], 560); }
     for (const sp of sr.specials) await showSpecial(sp, sr);
     if (sr.black) { ctx.spinWin = P.cap; return; }
     if (sr.gridAfterSpecials) syncBoard(sr.gridAfterSpecials);
@@ -770,6 +776,7 @@
       const st = steps[i];
       if (st.phase === 'encore' && !encDone) { await encore(sr.encore); encDone = true; }
       await playStep(st, ctx);
+      if (st.strobeRolls) for (const ro of st.strobeRolls) await strobeRoll(ro, ctx);
       const nx = steps[i + 1];
       let next, cut = false, wrShow = null;
       if (nx && nx.phase === st.phase) next = nx.grid;
@@ -793,12 +800,75 @@
     syncBuild(sr);
     if (ctx.onSync) ctx.onSync(sr);
     if (sr.bassLevel) { ctx.bassNow = sr.bassLevel; setDropVal('BASS x' + sr.bassLevel, 'bass'); }
-    if (sr.collected > 0) {
+    const nateAmt = sr.nate ? sr.nate.collected : 0;
+    if (sr.nate && nateAmt > 0) await nateCollect(sr.nate, ctx, true);
+    else if (!sr.nate && sr.collected > 0) {
       ctx.spinWin += sr.collected;
       document.querySelectorAll('.sym.band').forEach(e => anim(e.parentElement, [{ transform: 'scale(1)' }, { transform: 'scale(1.25)', filter: 'brightness(2)' }, { transform: 'scale(1)' }], 600));
       setWin(ctx.base + ctx.spinWin); liveBonusTotal(ctx); AU.cue('glass-clink', 'collect');
       await popup(`NATE COLLECTS <em>${xb(sr.collected)}</em>`, 1100);   // at the board's foot: never covers a row
     }
+  }
+  // ---------- Beach v4 moments (Oz 2026-12-09: wristbands get collected; Nate x2, the Bouncer bumps one, the girls bring more) ----------
+  // a ghost copy of a cell flies from one board rect to another (fx layer, so it never moves the real cell)
+  function flyCell(fromEl, toRect, ms, delay = 0) {
+    const a = fromEl.getBoundingClientRect(), fx = $('#fx'), fr = fx.getBoundingClientRect(), g = fromEl.cloneNode(true);
+    g.className = 'cell flyghost'; Object.assign(g.style, { position: 'absolute', left: (a.left - fr.left) + 'px', top: (a.top - fr.top) + 'px', width: a.width + 'px', height: a.height + 'px', margin: 0, zIndex: 30, pointerEvents: 'none' });
+    fx.appendChild(g); const dx = toRect.left + toRect.width / 2 - (a.left + a.width / 2), dy = toRect.top + toRect.height / 2 - (a.top + a.height / 2);
+    return anim(g, [{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 30}px) scale(0.8)`, opacity: 1, offset: 0.5 }, { transform: `translate(${dx}px,${dy}px) scale(0.35)`, opacity: 0.2 }], ms, { delay, easing: 'ease-in' }).then(() => g.remove());
+  }
+  async function nateCollect(n, ctx, add) {
+    if (n.lastCall) await banner('LAST CALL', 'Nate collects every wristband', 1300, 'neon nc-gold', 'sym-nate');
+    react('nate', 'point'); react('hostess', 'cheer');
+    const bands = [...document.querySelectorAll('.sym.band')].map(e => e.parentElement);
+    const tgtEl = (n.reel != null && cells[n.reel]) ? cells[n.reel][n.row] : document.querySelector('.char.nate') || $('#board');
+    const tr = tgtEl.getBoundingClientRect(), ms = 620;
+    bands.forEach(b => anim(b, [{ filter: 'brightness(1)' }, { filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], ms));
+    await Promise.all(bands.map((b, k) => flyCell(b, tr, ms, T(Math.min(k * 45, 400)))));
+    if (n.reel != null && cells[n.reel]) anim(cells[n.reel][n.row], [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', filter: 'brightness(2)' }, { transform: 'scale(1)' }], 420);
+    if (add) { ctx.spinWin += n.collected; setWin(ctx.base + ctx.spinWin); liveBonusTotal(ctx); }
+    AU.cue('glass-clink', 'collect'); AU.cue('crowd-cheer');
+    await popup(`NATE COLLECTS<span class="x">x${n.x || 2}</span> <em>${xb(n.collected)}</em>`, 1200);
+  }
+  // the hostess waves her friends in: 2 to 4 wristbands slide in from her side of the board
+  async function friendsMoment(fr) {
+    react('hostess', 'toast'); AU.cue('crowd-cheer');
+    const pl = popup(`SHE BROUGHT HER FRIENDS <em>+${fr.length}</em>`, 1200);
+    const off = $('#board').getBoundingClientRect().width * 0.9;
+    await Promise.all(fr.map((c, k) => { const el = cells[c.reel] && cells[c.reel][c.row]; if (!el) return null; AU.cue('wristband-snap', 1);
+      return anim(el, [{ transform: `translateX(${off}px) rotate(18deg)`, opacity: 0 }, { transform: 'translateX(-6%) rotate(-4deg)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0) rotate(0deg)', opacity: 1 }], 520, { delay: T(110) * k, easing: 'ease-out' }); }));
+    await pl;
+  }
+  // the Bouncer steps up to one wristband and flicks it up a value
+  async function bandUpMoment(u) {
+    const el = cells[u.reel] && cells[u.reel][u.row]; if (!el) return;
+    setCell(u.reel, u.row, { s: BAND, value: u.from });
+    const c = cells[u.reel][u.row], r = c.getBoundingClientRect(), fx = $('#fx'), fr = fx.getBoundingClientRect();
+    const b = document.createElement('img'); b.className = 'bandBouncer'; b.alt = ''; b.src = AS.url('splash-bouncer');
+    const fromLeft = u.reel >= 3, h = r.height * 1.5;
+    Object.assign(b.style, { position: 'absolute', height: h + 'px', top: (r.top - fr.top + r.height - h) + 'px', left: (fromLeft ? r.left - fr.left - h * 0.82 : r.right - fr.left - h * 0.12) + 'px', zIndex: 31, pointerEvents: 'none', transform: fromLeft ? 'scaleX(-1)' : '' });
+    fx.appendChild(b); const sx = fromLeft ? 'scaleX(-1) ' : '', d = (fromLeft ? -1 : 1) * h;
+    await anim(b, [{ transform: sx + `translateX(${d * 0.6}px)`, opacity: 0 }, { transform: sx + 'translateX(0)', opacity: 1 }], 300, { easing: 'ease-out' });
+    AU.cue('bouncer-thump'); shake(160, 5);
+    await anim(c, [{ transform: 'rotateY(0deg) scale(1)' }, { transform: 'rotateY(90deg) scale(1.15)' }], 170);
+    setCell(u.reel, u.row, { s: BAND, value: u.to });
+    const c2 = cells[u.reel][u.row];
+    await anim(c2, [{ transform: 'rotateY(-90deg) scale(1.15)', filter: 'brightness(2)' }, { transform: 'rotateY(0deg) scale(1)', filter: 'brightness(1)' }], 220);
+    const pl = popup(`BOUNCER <em>${xb(u.from)} &rarr; ${xb(u.to)}</em>`, 1100);
+    await wait(650);
+    await anim(b, [{ transform: sx + 'translateX(0)', opacity: 1 }, { transform: sx + `translateX(${d * 0.6}px)`, opacity: 0 }], 300, { easing: 'ease-in' }); b.remove();
+    await pl;
+  }
+  // VOLTA v4: a fully lit reel rolls (1 in 3). Hit: the WILD REEL moment follows after the pop (newWildReels). Miss: the reel shorts out and goes dark.
+  async function strobeRoll(ro, ctx) {
+    const slots = [0, 1, 2, 3].map(h => $(`#slot${ro.reel}${h}`)).filter(Boolean), ms = 150;
+    AU.cue('strobe-click', 'roll');
+    for (let k = 0; k < 3; k++) { slots.forEach(e => e.classList.remove('lit')); await wait(ms * 0.45); slots.forEach(e => e.classList.add('lit')); await wait(ms); }
+    if (ro.hit) return;
+    reelFlash(ro.reel); AU.cue('bouncer-thump'); slots.forEach(e => { e.classList.remove('lit'); e.classList.add('short'); setTimeout(() => e.classList.remove('short'), Math.max(500, T(900))); });
+    const t = document.createElement('div'); t.className = 'wreelTag shortTag'; t.textContent = 'SHORTED'; t.style.left = `calc(var(--cell) * ${ro.reel})`; $('#fx').appendChild(t); fitTag(t);
+    setTimeout(() => { if (!t.isConnected) return; t.classList.add('out'); setTimeout(() => t.remove(), 420); }, Math.max(700, T(1300)));
+    liveBuild(ctx); await wait(380);
   }
   function fillBlank(r, popped) {   // survivors of reel r compacted down, gaps as blanks
     const pop = new Set(popped.filter(p => p[0] === r).map(p => p[1])); const surv = [];
@@ -1013,6 +1083,7 @@
       if (sr.black) break;
       if (sr.retrigger) { flash('var(--gold)', 400); AU.retrigger(sr.retrigger.add); react('hostess', 'toast'); await banner('+' + sr.retrigger.add + ' SPINS', 'VIP PASSES', 1200, 'neon nc-gold', 'sym-scatter'); }
       if (sr.venueChange) {
+        if (sr.venueChange.collected > 0) await nateCollect({ reel: null, row: null, collected: sr.venueChange.collected, x: 2, lastCall: false }, ctx, false);
         flash('var(--accent)', 600, 0.3); shake(500, 10); AU.upgrade(sr.venueChange.to); react('both', 'cheer');
         await banner('THE PARTY MOVES', VENUE_INFO[sr.venueChange.to][0] + ' · ' + VENUE_INFO[sr.venueChange.to][1], 1800, 'neon ' + ({ Beach: 'nc-pink', Warehouse: 'nc-blue', VOLTA: 'nc-cyan', Yacht: 'nc-gold' }[sr.venueChange.to] || ''));
         venue = sr.venueChange.to; resetMeter(null);
@@ -1199,7 +1270,7 @@
     await new Promise(res => {
       const t0 = performance.now();
       const land = () => { done = true; show(n - 1); amt.textContent = xb(x); tx.textContent = paid > 3 ? (+(x / paid).toFixed(2)).toLocaleString('en-US') + 'x the buy price' : (+x.toFixed(2)).toLocaleString('en-US') + 'x your bet';
-        amt.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); AU.cue('count-end-slam'); res(); };
+        { const pk = Math.max(1.0, Math.min(1.2, (innerWidth - 16) / Math.max(1, amt.offsetWidth))); amt.animate([{ transform: 'scale(1)' }, { transform: `scale(${pk.toFixed(3)})` }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); } /* turbo sweep 12-09: a long amount on a phone stays 8 px inside the window */ AU.cue('count-end-slam'); res(); };
       const f = () => { if (stop) return; const q = (performance.now() - t0) / total;
         if (q >= 1) return land();
         const { i, v } = valueAt(q); if (i > cur) show(i);
@@ -1382,10 +1453,10 @@
   };
   // the rules page only (the bonus intro cards keep the short VENUE_INFO line)
   const VENUE_RULE = {
-    Beach: 'Cash wristbands worth 0.5x to 50x your bet stick where they land. Nate collects every one at the end of every spin.',
+    Beach: 'Cash wristbands worth 0.5x to 50x your bet stick where they land and stay all bonus. When NATE lands he collects every wristband on the board at x2 (they stay for the next collect). The Bouncer can bump one wristband up to the next value, and the hostess can bring her friends: 2 to 4 extra wristbands. LAST CALL: if the final spin has no Nate, he comes anyway and collects once.',
     Warehouse: 'The Bass multiplier starts at x3 and multiplies every win in the bonus. Every drop moves it up one rung (x4, x5, x10, x15 and on up to x250). It never resets.',
-    VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2 or reel 3 and that reel turns WILD for the rest of the bonus.',
-    Yacht: 'Bass Drop (from x2) and Strobe together, and the Black Card lands more often.',
+    VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2, 3, 4 or 5 and the lights roll: 1 in 3 that reel turns WILD for the rest of the bonus, otherwise it shorts out, goes dark and can be lit again. Up to 2 wild reels.',
+    Yacht: '6 VIP PASSES, or move up from VOLTA. Bass Drop (from x2) and Strobe (with the VOLTA roll) together, and the Black Card lands more often. Never sold.',
   };
   const SPECIAL_RULE = [
     ['BOUNCER', 'Throws every card symbol (A, K, Q, J, 10) off the board; the gaps refill from above.', 'sym-bouncer'],
@@ -1425,7 +1496,7 @@
       <table class="mt"><thead><tr><th>Mode</th><th>Price</th><th>What it does</th></tr></thead><tbody>${modes}</tbody></table>
       <p class="note">Price is in x your bet. Bought bonuses and one-spin modes play real spins on the same paytable.</p>
       <h2>RTP AND MAX WIN</h2>
-      <p><b>RTP 97.80%</b> in every mode. <b>Max win ${cap}x</b> your bet: a round that reaches it pays exactly ${cap}x and ends. A round's total win is rounded down to 0.01x your bet.</p>
+      <p><b>RTP 96.50%</b> in every mode. <b>Max win ${cap}x</b> your bet: a round that reaches it pays exactly ${cap}x and ends. A round's total win is rounded down to 0.01x your bet.</p>
       <h2>DISCLAIMER</h2>
       <p>Malfunction voids all wins and plays. A consistent internet connection is required. In the event of a disconnection, reload the game to finish any uncompleted rounds. The expected return is calculated over many plays. The game display is not representative of any physical device and is for illustrative purposes only. Winnings are settled according to the amount received from the Remote Game Server and not from events within the web browser. TM and &copy; 2026 Engine.</p>`;
   }
@@ -1544,7 +1615,7 @@
     if (AS.has('logo')) { const l = $('.logo'); l.classList.add('img'); l.innerHTML = `<img src="${AS.url('logo')}" alt="AFTERHOURS">`; }
     setVenue('Rooftop');
     // decode every symbol and the first scene first, so nothing is blank on the first boards (phone shot 2026-12-01)
-    const SYMS = [...ART.map(n => 'sym-' + n), 'sym-wild', 'sym-scatter', 'sym-band', 'sym-glowstick', 'sym-blackcard', 'sym-model-open', 'sym-model-glass', 'sym-champagne-base', 'sym-champagne-spoon'];
+    const SYMS = [...ART.map(n => 'sym-' + n), 'sym-wild', 'sym-scatter', 'sym-band', 'sym-nate', 'sym-glowstick', 'sym-blackcard', 'sym-model-open', 'sym-model-glass', 'sym-champagne-base', 'sym-champagne-spoon'];
     // 66-preload-rigs: the three rigs start downloading now, alongside the art (PixiJS, rig json, atlases); they mount and warm after the engine
     const t0 = performance.now();
     if (!Q.has('norig')) waitFor('AHRig', 12000).then(R => R && R.preload && ['nate', 'hostess'].forEach(w => R.preload(w)));

@@ -1236,3 +1236,16 @@ html.ah-bouncing #app .char.nate { opacity: 0; transition: none; }
 
 /* turbo sweep 12-08: the WILD REEL tags step out while a centre banner is up (js banner) */
 #app.bannerUp .wreelTag { opacity: 0 !important; transition: none !important; }
+
+/* bonus v4 12-09: Nate collector symbol, Bouncer bump, VOLTA short-out */
+.sym.nate img { transform: scale(1.08); filter: drop-shadow(0 0 8px rgb(var(--gold-rgb) / 0.7)); }
+.cell.flyghost { transition: none; }
+.slot.short { background: rgb(255 255 255 / 0.25); box-shadow: inset 0 0 18px rgb(255 80 80 / 0.9); transition: background 0.5s, box-shadow 0.5s; }
+.wreelTag.shortTag { text-shadow: 0 0 6px #ff3b3b, var(--stroke); color: #ffd0d0; }
+.bandBouncer { filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.6)); }
+
+/* bonus v4 12-09: a bonus-bar message may run wider than the chip row (it is a moment, the chips are hidden under it) */
+#bbMsg { max-width: min(96vw, calc(var(--cell) * 6 + var(--rail) * 2)); }
+
+/* turbo sweep 12-09: reel tags (WILD REEL, SHORTED) step out while a venue scene card is up */
+#app:has(#scene.on) .wreelTag { opacity: 0 !important; transition: none !important; }
