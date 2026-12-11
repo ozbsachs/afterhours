@@ -1402,3 +1402,6 @@ img { -webkit-user-drag: none; }
 @keyframes boDead { 0% { opacity: 0; } 10% { opacity: 1; } 20% { opacity: 0.2; } 28% { opacity: 1; } 40% { opacity: 0.4; } 48%, 100% { opacity: 0.9; } }
 #fx .blackout i { position: absolute; left: 50%; top: 2%; width: 4px; height: 4px; border-radius: 50%; background: #fff6c8; box-shadow: 0 0 6px #ffd23f, 0 0 10px #ff8a1f; opacity: 0; animation: boSpark 0.45s ease-out var(--sd) both; }
 @keyframes boSpark { 0% { opacity: 1; transform: translate(0, 0) scale(1.4); } 100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(0.3); } }
+
+/* math v5: an armed reel waits with a WILD NEXT SPIN tag */
+.wreelTag.armTag { color: var(--cyan-lt); text-shadow: 0 0 5px rgb(var(--cyan-rgb) / 0.6), var(--stroke); }

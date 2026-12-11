@@ -733,7 +733,7 @@
   // the bonus bar's running total follows the WIN box tumble by tumble (it used to jump only at the end of a spin)
   function liveBuild(ctx) {   // the bar's build (Bass, lit cells, wild reels) follows the board inside the spin too
     if (!ctx.inBonus) return; const v = $('#app').dataset.venue; if (v === 'Beach' || v === 'Rooftop') return;
-    $('#bbBuild').textContent = buildText({ litCells: [...document.querySelectorAll('.slot.lit')], wildReels: [...document.querySelectorAll('.wreel')], bassLevel: ctx.bassShown }, v);
+    $('#bbBuild').textContent = buildText({ litCells: [...document.querySelectorAll('.slot.lit')], wildReels: [...document.querySelectorAll('.wreel'), ...document.querySelectorAll('.armTag')], bassLevel: ctx.bassShown }, v);
   }
   function liveBonusTotal(ctx) { if (ctx.inBonus) $('#bbTotal').textContent = 'BONUS ' + xb(ctx.base + ctx.spinWin - (ctx.roundStart || 0)); }
   async function dropMoment(value, bass) {
@@ -779,7 +779,12 @@
   function syncBuild(sr) {
     if (sr.litCells) { document.querySelectorAll('.slot.lit').forEach(s => s.classList.remove('lit')); sr.litCells.forEach(([r, h]) => $(`#slot${r}${h}`).classList.add('lit')); }
     if (sr.wildReels) { document.querySelectorAll('.wreel').forEach(e => e.remove()); sr.wildReels.forEach(addWildReel); }   // an announcing tag finishes its own fade
+    if (sr.wildReelsNext) { document.querySelectorAll('.armTag').forEach(e => { if (!sr.wildReelsNext.includes(+e.dataset.r)) e.remove(); }); sr.wildReelsNext.forEach(armReel); }
   }
+  // math v5 (Oz 2026-12-10): a reel that wins its strobe roll is armed; it drops in as a full WILD reel on the first drop of the next spin.
+  // Until then it keeps its lights and a WILD NEXT SPIN tag.
+  function armReel(r) { if (document.getElementById('wra' + r)) return; const t = document.createElement('div'); t.className = 'wreelTag armTag'; t.id = 'wra' + r; t.dataset.r = r;
+    t.textContent = 'WILD NEXT SPIN'; t.style.left = `calc(var(--cell) * ${r})`; $('#fx').appendChild(t); fitTag(t); }
 
   // ---------- one spin record ----------
   async function playSpin(sr, ctx) {
@@ -789,6 +794,8 @@
     resetMeter(bassStart);
     AU.spinStart();
     await dropIn(sr.grid);
+    if (sr.wildReelsIn && sr.wildReelsIn.length) { for (const r of sr.wildReelsIn) { const a = document.getElementById('wra' + r); if (a) a.remove(); reelFlash(r); }
+      AU.cue('strobe-click', 'roll'); sr.wildReelsIn.forEach(addWildReel); await wait(T(500)); }
     const friendSet = new Set((sr.friends || []).map(c => c.reel * H + c.row));
     if (sr.wristbands) { const nw = sr.wristbands.filter(b => b.new && !friendSet.has(b.reel * H + b.row)); if (nw.length) AU.cue('wristband-snap', nw.length);
       for (const b of nw) anim(cells[b.reel][b.row], [{ transform: 'scale(1.5)', filter: 'brightness(2)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], 500);
@@ -807,6 +814,7 @@
       if (st.phase === 'encore' && !encDone) { await encore(sr.encore); encDone = true; }
       await playStep(st, ctx);
       if (st.strobeRolls) for (const ro of st.strobeRolls) await strobeRoll(ro, ctx);
+      if (st.armedWildReels) { st.armedWildReels.forEach(armReel); liveBuild(ctx); }
       const nx = steps[i + 1];
       let next, cut = false, wrShow = null;
       if (nx && nx.phase === st.phase) next = nx.grid;
@@ -958,7 +966,7 @@
     if (v === 'Beach') { const n = (sr && sr.wristbands) ? sr.wristbands.length : 0, t = n ? sr.wristbands.reduce((a, b) => a + b.value, 0) : 0; return `WRISTBANDS ${n} · ${xb(t)}/SPIN`; }
     if (v === 'Warehouse') return (sr && sr.bassLevel) ? 'BASS x' + sr.bassLevel : 'BASS BUILDS';
     // roast 12-08 item 9: only reels 2 and 3 can turn WILD, so the chip counts to 2 and says MAXED once both are (it sat at LIT 24/24 for 7 spins)
-    if (v === 'VOLTA') { const w = (sr && sr.wildReels) ? sr.wildReels.length : 0; return w >= 2 ? 'WILD REELS 2/2 · MAXED' : `LIT ${(sr && sr.litCells) ? sr.litCells.length : 0}/24 · WILD REELS ${w}/2`; }
+    if (v === 'VOLTA') { const w = ((sr && sr.wildReels) ? sr.wildReels.length : 0) + ((sr && sr.wildReelsNext) ? sr.wildReelsNext.length : 0); return w >= 2 ? 'WILD REELS 2/2 · MAXED' : `LIT ${(sr && sr.litCells) ? sr.litCells.length : 0}/24 · WILD REELS ${w}/2`; }
     if (v === 'Yacht') return `${(sr && sr.bassLevel) ? 'BASS x' + sr.bassLevel : 'BASS BUILDS'} · WILD REELS ${(sr && sr.wildReels) ? sr.wildReels.length : 0}`;
     return '';
   }
