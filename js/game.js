@@ -21,7 +21,7 @@
     Rooftop: ['ROOFTOP BAR', ''],
     Beach: ['BEACH', 'WRISTBANDS', 'Wristbands pile up. The Bouncer bumps them, the girls bring more, and Nate collects them all at x2.'],
     Warehouse: ['WAREHOUSE', 'BASS DROP', 'The drop never resets. Every drop moves the Bass up one rung, all bonus long.'],
-    VOLTA: ['VOLTA', 'STROBE', 'Light a whole reel and roll the lights: 1 in 3 it turns WILD, or it shorts out and you light it again.'],
+    VOLTA: ['VOLTA', 'STROBE', 'Light a whole reel and roll the lights: 1 in 3 it lands fully WILD from the next spin, or it shorts out and you light it again.'],
     Yacht: ['THE YACHT', 'AFTERPARTY', '6 VIP PASSES. Bass Drop and Strobe together, and the Black Card lands more often.'],
   };
   const SPECIAL_INFO = {
@@ -1512,7 +1512,7 @@
   const VENUE_RULE = {
     Beach: 'Cash wristbands worth 0.5x to 50x your bet stick where they land and stay all bonus. When NATE lands he collects every wristband on the board at x2 (they stay for the next collect). The Bouncer can bump one wristband up to the next value, and the hostess can bring her friends: 2 to 4 extra wristbands. LAST CALL: if the final spin has no Nate, he comes anyway and collects once.',
     Warehouse: 'The Bass multiplier starts at x3 and multiplies every win in the bonus. Every drop moves it up one rung (x4, x5, x10, x15 and on up to x250). It never resets.',
-    VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2, 3, 4 or 5 and the lights roll: 1 in 3 that reel turns WILD for the rest of the bonus, otherwise it shorts out, goes dark and can be lit again. Up to 2 wild reels.',
+    VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2, 3, 4 or 5 and the lights roll: 1 in 3 that reel becomes a wild reel: from the next spin on it drops in as 4 WILDs on the first drop of every spin, and on the tumbles after it more wilds drop into it than into the other reels. Otherwise it shorts out, goes dark and can be lit again. Up to 2 wild reels.',
     Yacht: '6 VIP PASSES, or move up from VOLTA. Bass Drop (from x2) and Strobe (with the VOLTA roll) together, and the Black Card lands more often. Never sold.',
   };
   const SPECIAL_RULE = [

@@ -1,3 +1,18 @@
+// AFTERHOURS engine v5 (2026-12-10, math v5). A copy of afterhours-engine-v4.js with ONE change behind a new set key, so a math file
+// without it plays round for round as on engine v4 (engine-v5-identity.js, logs/engine-v5-identity.log):
+//  - wrHold (VOLTA / Yacht, default off). Oz 2026-12-10: "if I get first [and] second it should always hit the first one, and the wilds
+//    should never respin in, only on the first drop in of the spin, and we should let all of them turn into wilds".
+//    Wild reels land on the FIRST drop of each spin only: the reel drops in as 4 WILDs, they pay and pop with the first win like any
+//    winning cell; on the later tumbles of that spin its refills drop in wilds more often than other reels (wrRefillP, point 3).
+//    Holding them through the tumbles was tried and rejected: with 2 held wild reels every refill wins again, the tumble never ends.
+//    1. (engine v4 already) wild-reel cells pop with the win; engine v4 also turned a reel wild in the middle of a tumble (keeping a
+//       scatter cell, so not all 4 cells) and its refills could bring wilds back.
+//    2. A reel that wins its strobe roll mid-spin is armed, not turned at once: it becomes a full wild reel (all 4 cells, scatters never
+//       land on it) on the FIRST drop of the next spin. Record: step.armedWildReels (the roll hit), spin.wildReelsIn (reels that arrive
+//       on this spin's first drop), spin.wildReelsNext (armed, arriving next spin). newWildReels is not used when wrHold is on.
+//    3. Oz 2026-12-10 final: "it's only on the first tumble and then higher chance for wilds to drop in". Key wrRefillP (default 0): on a
+//       live wild reel each refilled cell drops in a WILD with this chance (other reels use the set's normal refill weights).
+//    Oz also kept the 1 in 3 roll (a missed roll shorts out, as v4).
 // AFTERHOURS engine v3 (2026-12-02, math v3, Oz delegated the Salt Shaker call). A copy of afterhours-engine-v2.js with ONE change, the
 // Salt Shaker pick, behind two new set keys, so a math file without them plays round for round as on the v2 engine
 // (engine-v3-identity.js, logs/engine-v3-identity.log):
@@ -113,7 +128,7 @@ function prepSet(s, name) {
     spins: s.spins || 10, pb: s.pb || 0, b1: s.b1 || 0, bmax: s.bmax || 12, bandV: Float64Array.from(s.bandV || [1]), bandW: cdfOf(s.bandW || [1]),
     floorX: s.floorX || 0, floorTries: s.floorTries || 1000,
     collect: venue === 1 && !!s.collect, nateP: s.nateP || 0, nateX: s.nateX || 2, bandUpP: s.bandUpP || 0, friendsP: s.friendsP || 0, friendsW: cdfOf(s.friendsW || [1, 1, 1]), lastCall: s.lastCall !== false,
-    wrRoll: s.wrRoll == null ? 1 : s.wrRoll, wrMax: s.wrMax || R,
+    wrRoll: s.wrRoll == null ? 1 : s.wrRoll, wrMax: s.wrMax || R, wrHold: !!s.wrHold, wrRefillP: s.wrRefillP || 0,
     bouncerNoLow: !!s.bouncerNoLow, neonR: s.neonReels ? Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => s.neonReels.includes(r) ? 1 : 0)) : null, wr: Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => (s.wr || [1, 2]).includes(r) ? 1 : 0)), next: s.next || null, retrig: s.retrig || 5,
   };
   S.dcdf = cdfOf(s.twDrop || tw); S.lut = lutOf(S.cdf); S.tlut = lutOf(S.tcdf); S.nlut = lutOf(S.ncdf); S.dlut = lutOf(S.dcdf);
@@ -136,7 +151,7 @@ class Game {
   constructor(P, seed, rngFn) {
     this.P = P; this.rng = rngFn || makeRng(seed);
     this.sym = new Int8Array(C); this.wm = new Int16Array(C); this.fx = new Uint8Array(C); this.bv = new Float64Array(C);
-    this.mk = new Uint8Array(C); this.lit = new Uint8Array(C); this.wreel = new Uint8Array(R);
+    this.mk = new Uint8Array(C); this.lit = new Uint8Array(C); this.wreel = new Uint8Array(R); this.wpend = new Uint8Array(R);
     this.cnt = new Int32Array(R * NP); this.W = new Int32Array(R); this.MC = new Int32Array(R); this.MM = new Float64Array(R);
     this.ts = new Int8Array(H); this.tm = new Int16Array(H); this.reels = new Int8Array(R); this.free = new Int8Array(C);
     this.bassLive = false; this.bassIdx = 0;
@@ -182,6 +197,7 @@ class Game {
       for (let h = H - 1; h >= 0; h--) { const i = b + h; if (fx[i]) continue;
         if (k < ns) { sym[i] = ts[k]; wm[i] = tm[k]; k++; continue; }
         if (scat && S.qt > 0 && !hasSc && rng() < S.qt) { sym[i] = SCAT; wm[i] = 0; hasSc = true; continue; }
+        if (S.wrRefillP > 0 && this.wreel[r] && rng() < S.wrRefillP) { sym[i] = WILD; wm[i] = 1; continue; }   // v5: a live wild reel refills wilds more often
         const s = pick(rng, cdf, lut); sym[i] = s; wm[i] = s === WILD ? 1 : 0;
       }
     }
@@ -310,14 +326,15 @@ class Game {
       const v = raw * m;
       st.pay += v;
       if (st.phase) st.enc += v; else { st.pre += raw; st.extra += raw * (m - 1); }
-      let lit = null, newReels = null, rolls = null, shorted = null;
+      let lit = null, newReels = null, rolls = null, shorted = null, armed = null;
       if (S.strobe) {
         const L = this.lit, mk = this.mk;
         for (let i = 0; i < C; i++) if (mk[i] && !L[i]) { L[i] = 1; if (st.rec) (lit || (lit = [])).push([(i / H) | 0, i % H]); }
-        let nw = 0; for (let r = 0; r < R; r++) nw += this.wreel[r];
-        for (let r = 0; r < R; r++) if (S.wr[r] && !this.wreel[r] && nw < S.wrMax && L[r * H] && L[r * H + 1] && L[r * H + 2] && L[r * H + 3]) {
+        let nw = 0; for (let r = 0; r < R; r++) nw += this.wreel[r] + this.wpend[r];
+        for (let r = 0; r < R; r++) if (S.wr[r] && !this.wreel[r] && !this.wpend[r] && nw < S.wrMax && L[r * H] && L[r * H + 1] && L[r * H + 2] && L[r * H + 3]) {
           if (S.wrRoll < 1) { const hit = this.rng() < S.wrRoll; if (st.rec) (rolls || (rolls = [])).push({ reel: r, hit });
             if (!hit) { for (let h = 0; h < H; h++) L[r * H + h] = 0; if (st.rec) (shorted || (shorted = [])).push(r); continue; } }
+          if (S.wrHold) { nw++; this.wpend[r] = 1; if (st.rec) (armed || (armed = [])).push(r); continue; }   // v5: wild from the next spin's first drop
           nw++; this.wreel[r] = 1; for (let h = 0; h < H; h++) { const i = r * H + h; this.mk[i] = 0; if (this.sym[i] !== SCAT) { this.sym[i] = WILD; if (this.wm[i] < 1) this.wm[i] = 1; } }
           if (st.rec) (newReels || (newReels = [])).push(r);
         }
@@ -325,7 +342,7 @@ class Game {
       if (st.rec) {
         const popped = []; for (let i = 0; i < C; i++) if (this.mk[i] && !this.fx[i]) popped.push([(i / H) | 0, i % H]);
         st.steps.push({ step: st.step, phase: st.phase ? 'encore' : 'spin', grid: before, wins: det, raw, mult: m, pay: v, drop: dropHit ? { hit: true, value: st.dv } : null,
-          dropLive: st.step >= S.dropAt || (S.bass && this.bassLive), bassLevel: S.bass && this.bassLive ? LADDER[this.bassIdx] : null, popped, lit, newWildReels: newReels, ...(rolls ? { strobeRolls: rolls } : {}), ...(shorted ? { shorted } : {}) });
+          dropLive: st.step >= S.dropAt || (S.bass && this.bassLive), bassLevel: S.bass && this.bassLive ? LADDER[this.bassIdx] : null, popped, lit, newWildReels: newReels, ...(rolls ? { strobeRolls: rolls } : {}), ...(shorted ? { shorted } : {}), ...(armed ? { armedWildReels: armed } : {}) });
       }
       if (st.step >= S.dropAt) this.refill(S, S.dcdf, S.dlut, scat); else this.refill(S, S.tcdf, S.tlut, scat);
     }
@@ -337,6 +354,9 @@ class Game {
     st.pay = st.pre = st.extra = st.enc = st.band = 0; st.nate = 0; st.nateCell = -1; st.step = 0; st.dv = 1; st.phase = 0; st.mask = 0; st.black = false; st.encore = 0; st.drops = 0;
     st.rec = !!rs; st.steps = rs ? [] : null;
     const k = o.scat && S.kOn ? draw(rng, S.kcdf) : 0;
+    let arrived = null;
+    if (S.wrHold) for (let r = 0; r < R; r++) if (this.wpend[r]) { this.wpend[r] = 0; this.wreel[r] = 1; (arrived || (arrived = [])).push(r); }
+    st.arrived = arrived;
     this.fill(S);
     this.placeScat(k);
     let newBands = null;
@@ -403,7 +423,7 @@ class Game {
       out.friends = x.friends && x.friends.length ? x.friends.map(rc) : null;
       out.bandUp = x.bandUp ? Object.assign(rc(x.bandUp.cell), { from: x.bandUp.from, to: x.bandUp.to }) : null;
       out.nate = st.nateCell >= 0 ? Object.assign(rc(st.nateCell), { collected: st.nate, x: S.nateX, lastCall: false }) : null; }
-    if (S.strobe) { out.litCells = lit; out.wildReels = [0, 1, 2, 3, 4, 5].filter(r => this.wreel[r]); }
+    if (S.strobe) { out.litCells = lit; out.wildReels = [0, 1, 2, 3, 4, 5].filter(r => this.wreel[r]); if (S.wrHold) { out.wildReelsIn = st.arrived || []; out.wildReelsNext = [0, 1, 2, 3, 4, 5].filter(r => this.wpend[r]); } }
     if (S.bass) out.bassLevel = this.bassLive ? LADDER[this.bassIdx] : null;
     return Object.assign(out, o.extra || {});
   }
@@ -417,7 +437,7 @@ const floor2 = x => Math.floor(x * 100 + 1e-7) / 100;
 // returns { pay (round total), path, venue (final), upgrades, retrigs, spins, bassTop, wildReels, bands, black }
 function bonus(g, P, name, start, rec) {
   const cap = P.cap; let S = P.sets[name], tot = start, path = null;
-  g.fx.fill(0); g.bv.fill(0); g.lit.fill(0); g.wreel.fill(0); g.bassLive = false; g.bassIdx = 0;
+  g.fx.fill(0); g.bv.fill(0); g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); g.bassLive = false; g.bassIdx = 0;
   if (S.bass) { g.bassLive = true; g.bassIdx = S.bassStart; }
   let left = S.spins, played = 0, upgrades = 0, retrigs = 0, bassTop = 0, black = false;
   const st = g.st;
@@ -438,7 +458,7 @@ function bonus(g, P, name, start, rec) {
         if (from === 1) { for (let i = 0; i < C; i++) if (g.sym[i] === BAND) { g.fx[i] = 0; g.bv[i] = 0; g.sym[i] = 0; } }   // wristbands paid out, cleared
         if (from === 2) { g.bassLive = false; g.bassIdx = 0; }
         if (S.bass) { g.bassLive = true; g.bassIdx = S.bassStart; }   // Warehouse / Yacht: Bass starts at x2 (Yacht keeps lit cells and wild reels)
-        if (S.venue === 3 && from !== 3) { g.lit.fill(0); g.wreel.fill(0); }
+        if (S.venue === 3 && from !== 3) { g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); }
       } else if (n >= 3) { left += S.retrig; add = S.retrig; retrigs++; }
       if (S.collect && S.lastCall && left === 0 && !change && st.nateCell < 0) { lastCall = g.bandSum() * S.nateX; tot += lastCall; }
       if (tot >= cap) { tot = cap; path = 'bonusCap'; }
@@ -447,16 +467,16 @@ function bonus(g, P, name, start, rec) {
     if (rec) { const sr = rs[0]; Object.assign(sr, { spin: played, spinsLeft: left, pay: floor2(tot) - floor2(before), total: floor2(tot), retrigger: add ? { add } : null, venueChange: change }); if (lastCall) sr.nate = { reel: null, row: null, collected: lastCall, x: S.nateX, lastCall: true }; rec.push(sr); }
     if (path) break;
   }
-  let wr = 0; for (let r = 0; r < R; r++) wr += g.wreel[r];
+  let wr = 0; for (let r = 0; r < R; r++) wr += g.wreel[r] + g.wpend[r];   // v5: armed reels count (they won their roll)
   let nb = 0; for (let i = 0; i < C; i++) if (g.sym[i] === BAND) nb++;
-  g.fx.fill(0); g.bv.fill(0); g.lit.fill(0); g.wreel.fill(0); g.bassLive = false; g.bassIdx = 0;
+  g.fx.fill(0); g.bv.fill(0); g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); g.bassLive = false; g.bassIdx = 0;
   return { pay: tot, path, venue: S.venue, upgrades, retrigs, spins: played, bassTop, wildReels: wr, bands: nb, black };
 }
 
 // base / HYPE / VIP / BLACK spin, then the bonus a base or HYPE spin triggers
 // out: { x, trig (venue triggered, 0 none), via, path, spin (base spin pay), mask (specials), step, encore, pre, extra, enc, bon, venue, upgrades, nsc }
 function baseRound(g, P, S, kind, rec) {
-  g.fx.fill(0); g.lit.fill(0); g.wreel.fill(0); g.bassLive = false;
+  g.fx.fill(0); g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); g.bassLive = false;
   const scat = S.kOn;
   let st, rerolls = 0;
   if (S.floorX > 0) {   // v2 floor rule: replay the whole spin until it pays at least floorX (Black Card drawn on the first try only)
@@ -464,7 +484,7 @@ function baseRound(g, P, S, kind, rec) {
       const tmp = rec ? [] : null;
       st = g.spin(S, { scat, first: false, kind, noBlack: rerolls > 0 }, tmp);
       if (st.black || floor2(st.pay) >= S.floorX || rerolls + 1 >= S.floorTries) { if (rec) { tmp[tmp.length - 1].floor = { x: S.floorX, rerolls }; for (const x of tmp) rec.push(x); } break; }
-      rerolls++; g.fx.fill(0); g.lit.fill(0); g.wreel.fill(0); g.bassLive = false;
+      rerolls++; g.fx.fill(0); g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); g.bassLive = false;
     }
   } else st = g.spin(S, { scat, first: false, kind }, rec);
   const out = { x: 0, trig: 0, via: '', path: null, spin: st.pay, mask: st.mask, step: st.step, encore: st.encore, pre: st.pre, extra: st.extra, enc: st.enc, bon: 0, venue: 0, upgrades: 0, nsc: st.nsc };
