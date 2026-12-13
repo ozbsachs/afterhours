@@ -416,7 +416,7 @@
     // the mode name in the cost line hides on phones (style.css .cn): the armed mode's chip on the buy slab already names it, and the
     // name widened the bet block into the WIN number (judge 55 item 2)
     $('#cost').innerHTML = price === 1 ? '' : `<span class="cn">${MODE_INFO[S.mode][0]} </span>${fmt(bet() * price)}`; $('#cost').classList.toggle('long', $('#cost').textContent.length > 14);
-    $('#spin').disabled = S.busy && S.slam; $('#spin').classList.toggle('busy', S.busy);
+    $('#spin').disabled = S.busy && S.slam; $('#spin').classList.toggle('busy', S.busy); $('#app').classList.toggle('spinbusy', S.busy);
     const sp = $('#turbo'); sp.classList.toggle('on', S.speed > 0); sp.dataset.speed = S.speed;
     sp.setAttribute('aria-label', 'Speed: ' + ['normal', 'turbo', 'super turbo'][S.speed]);
     $('#sound').classList.toggle('off', !S.sound); $('#sound').setAttribute('aria-label', S.sound ? 'Sound on' : 'Sound off');
@@ -963,7 +963,7 @@
   }
   const TITLE_ART = { Beach: 'title-wristbands', Warehouse: 'title-bassdrop', VOLTA: 'title-strobe', Yacht: 'title-afterparty' };
   function buildText(sr, v) {
-    if (v === 'Beach') { const n = (sr && sr.wristbands) ? sr.wristbands.length : 0, t = n ? sr.wristbands.reduce((a, b) => a + b.value, 0) : 0; return `WRISTBANDS ${n} · ${xb(t)}/SPIN`; }
+    if (v === 'Beach') { const n = (sr && sr.wristbands) ? sr.wristbands.length : 0, t = n ? sr.wristbands.reduce((a, b) => a + b.value, 0) : 0; return `WRISTBANDS ${n} · ${xb(t)} ON BOARD`; }
     if (v === 'Warehouse') return (sr && sr.bassLevel) ? 'BASS x' + sr.bassLevel : 'BASS BUILDS';
     // roast 12-08 item 9: only reels 2 and 3 can turn WILD, so the chip counts to 2 and says MAXED once both are (it sat at LIT 24/24 for 7 spins)
     if (v === 'VOLTA') { const w = ((sr && sr.wildReels) ? sr.wildReels.length : 0) + ((sr && sr.wildReelsNext) ? sr.wildReelsNext.length : 0); return w >= 2 ? 'WILD REELS 2/2 · MAXED' : `LIT ${(sr && sr.litCells) ? sr.litCells.length : 0}/24 · WILD REELS ${w}/2`; }
@@ -1481,7 +1481,12 @@
     fitBar(); fitTags(); }
   // refit whenever a read-out's text changes (the WIN counts up mid-bonus, the bar's counters tick)
   let fitQ = 0;
-  const fitSoon = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; fitAll(); }); };
+  // Olly v5 (12-13): refit only when a read-out's text length, the bar or the venue name changed. The WIN count-up changes digits every
+  // frame but rarely its length, and every fitAll forced a layout per frame on phones
+  let fitSig = '';
+  const fitKey = () => { const L = id => { const e = document.getElementById(id); return e ? e.textContent.length : -1; }; const bb = $('#bonusbar'), vn = $('#venueName');
+    return [L('win'), L('balance'), L('bet'), L('cost'), bb ? bb.className + bb.textContent.length : '', vn ? vn.textContent : ''].join('|'); };
+  const fitSoon = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; const k = fitKey(); if (k === fitSig) return; fitSig = k; fitAll(); }); };
   new MutationObserver(fitSoon).observe($('#hud'), { childList: true, characterData: true, subtree: true });
   new MutationObserver(fitSoon).observe($('#bonusbar'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   new MutationObserver(() => { fitSoon(); if ($('#app').classList.contains('cast')) requestAnimationFrame(layout); }).observe($('#venueName'), { childList: true, characterData: true, subtree: true });

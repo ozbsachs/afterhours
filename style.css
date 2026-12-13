@@ -1405,3 +1405,7 @@ img { -webkit-user-drag: none; }
 
 /* math v5: an armed reel waits with a WILD NEXT SPIN tag */
 .wreelTag.armTag { color: var(--cyan-lt); text-shadow: 0 0 5px rgb(var(--cyan-rgb) / 0.6), var(--stroke); }
+
+/* Olly v5 (12-13): the symbols' idle loops pause while a spin or cascade runs (as they already do under a tier banner, line 333), so phones
+   are not recalculating 80 to 100 running animations on every spin frame; at rest the board looks the same */
+#app.spinbusy .sym img, #app.spinbusy .sym.band.img .val { animation-play-state: paused; }

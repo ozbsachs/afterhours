@@ -90,7 +90,9 @@ async function mount(el, who) {
     app.stage.addChild(sk);
     const c = chars[who] = { el, app, sk, canvas, names: data.animationNames, durs: Object.fromEntries(data.skeleton.animations.map(a => [a.name, a.duration])), until: 0, rank: 0, timer: 0, key: '' };
     const ro = new ResizeObserver(() => { c.key = ''; }); ro.observe(el); c.ro = ro;
-    app.ticker.add(() => { layout(c); sk.timeScale = speed; });
+    // Olly v5 (12-13): measure only when the box changed (the ResizeObserver clears c.key); reading clientWidth every frame forced a style
+    // and layout flush per frame and cost phones about two thirds of their frames
+    app.ticker.add(() => { if (!c.key) layout(c); sk.timeScale = speed; });
     layout(c); warm(c); el.querySelectorAll('img.ahrig-still').forEach(i => i.remove());
     return true;
   } catch (e) { return fallback(el, who, e); }
