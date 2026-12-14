@@ -1106,7 +1106,18 @@
       s.animate([{ opacity: 0, transform: 'translateY(-22%) scale(0.92)' }, { opacity: 1, transform: 'translateY(3%) scale(1.02)', offset: 0.7 }, { opacity: 1, transform: 'none' }],
         { duration: T(420), delay: T(r * 55 + (H - h) * 18), easing: 'ease-out', fill: 'backwards' }); }
   }
+  // v6 floor (math/V6-RESUME.md): a guaranteed minimum is never a changed roll, it is one extra { kind: 'floor' } entry after the last spin.
+  // It shows as its own moment, the guarantee topping the win up, so the payout always matches the screen.
+  async function showFloor(fl, ctx) {
+    if (!fl || !(fl.topUp > 0)) return;
+    flash('var(--gold)', 420, 0.25); AU.cue('count-tick', 1); react('nate', 'cheer');
+    await banner('FLOOR +' + xb(fl.topUp), 'Guaranteed ' + (+fl.floor).toLocaleString('en-US') + 'x minimum', 1500, 'neon nc-gold');
+    setWin(fl.total);
+    if (ctx && ctx.inBonus) $('#bbTotal').textContent = 'BONUS ' + xb(fl.total - (ctx.roundStart || 0));
+  }
   async function playBonus(spins, ctx, how) {
+    const floorRec = spins.length && spins[spins.length - 1].kind === 'floor' ? spins[spins.length - 1] : null;
+    if (floorRec) spins = spins.slice(0, -1);
     S.bonuses = (S.bonuses || 0) + 1;
     let venue = spins[0].venue;
     const baseBoard = baseLook(G);   // the rooftop board the player left (item 1)
@@ -1143,7 +1154,8 @@
       }
       await wait(250);
     }
-    const last = spins[spins.length - 1];
+    await showFloor(floorRec, ctx);
+    const last = floorRec || spins[spins.length - 1];
     const bonusWin = last.total - (ctx.roundStart || 0);
     board.classList.add('intro');
     await bonusEnd(venue, bonusWin, last.spin, best, ctx.paid || 1, () => restoreBase(baseBoard));
@@ -1196,7 +1208,7 @@
           await banner(sr.scatters + ' VIP PASSES', 'Nate takes you to the ' + VENUE_INFO[sr.trigger][0], 1800, 'neon nc-gold', 'sym-scatter');
           ctx.roundStart = sr.total; ctx.base = sr.total;
           await playBonus(rec.slice(1), ctx, sr.via === 'encore' ? 'ENCORE TRIGGER' : 'BONUS');
-        }
+        } else if (rec.length > 1 && rec[rec.length - 1].kind === 'floor') await showFloor(rec[rec.length - 1], ctx);   // a one-spin buy (VIP SPIN) with a floor
       }
       setWin(out.x);
       S.balance += Math.floor(out.x * bet() * 100 + 1e-6) / 100;
@@ -1510,14 +1522,14 @@
     GUEST: 'A sealed envelope reveals one venue bonus at random.',
     BEACH: 'Buys the Beach bonus: WRISTBANDS, 10 spins.',
     WAREHOUSE: 'Buys the Warehouse bonus: BASS DROP, 10 spins.',
-    VOLTA: 'Buys the VOLTA bonus: STROBE, 10 spins.',
+    VOLTA: 'Buys the VOLTA bonus: STROBE, 10 spins. Always pays at least 10x your bet.',
     BLACK: 'One spin with a guaranteed x100 Neon Multiplier Wild on reels 1 to 3 plus a Salt Shaker on a premium. Always pays at least 100x your bet.',
   };
   // the rules page only (the bonus intro cards keep the short VENUE_INFO line)
   const VENUE_RULE = {
-    Beach: 'Cash wristbands worth 0.5x to 50x your bet stick where they land and stay all bonus. When NATE lands he collects every wristband on the board at x2 (they stay for the next collect). The Bouncer can bump one wristband up to the next value, and the hostess can bring her friends: 2 to 4 extra wristbands. LAST CALL: if the final spin has no Nate, he comes anyway and collects once.',
+    Beach: 'Cash wristbands worth 0.5x to 50x your bet stick where they land and stay all bonus. When NATE lands he collects every wristband on the board at x2 (they stay for the next collect). The Bouncer can bump one wristband up to the next value, and the hostess can bring her friends: 2 to 4 extra wristbands. LAST CALL: if the final spin has no Nate, he comes anyway and collects once. A Beach you spin in (3 VIP PASSES) always pays at least 20x your bet.',
     Warehouse: 'The Bass multiplier starts at x3 and multiplies every win in the bonus. Every drop moves it up one rung (x4, x5, x10, x15 and on up to x250). It never resets.',
-    VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2, 3, 4 or 5 and the lights roll: 1 in 3 that reel becomes a wild reel: from the next spin on it drops in as 4 WILDs on the first drop of every spin, and on the tumbles after it more wilds drop into it than into the other reels. Otherwise it shorts out, goes dark and can be lit again. Up to 2 wild reels.',
+    VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2, 3, 4 or 5 and the lights roll: 1 in 3 that reel becomes a wild reel: from the next spin on it drops in as 4 WILDs on the first drop of every spin, and on the tumbles after it more wilds drop into it than into the other reels. Otherwise it shorts out, goes dark and can be lit again. Up to 2 wild reels. Every VOLTA bonus pays at least 10x your bet.',
     Yacht: '6 VIP PASSES, or move up from VOLTA. Bass Drop (from x2) and Strobe (with the VOLTA roll) together, and the Black Card lands more often. Never sold.',
   };
   const SPECIAL_RULE = [
@@ -1545,7 +1557,7 @@
       <h2>HOW IT PAYS</h2>
       <p>6 reels, 4 rows, 4,096 ways. A way pays left to right from reel 1 on 3 to 6 adjacent reels. Winning symbols pop, the rest fall and new ones drop in (a tumble), until no win is left.</p>
       <h2>THE DROP</h2>
-      <p>Every win in a row in one spin is one step of the build: HATS, FILTER, SNARE. The 4th win in a row is the DROP: that win and every later win in the same spin is multiplied by the drop multiplier (x2 to x250). An ENCORE carries on the same meter. The meter resets every spin. In the Warehouse and the Yacht the Bass multiplier takes its place.</p>
+      <p>Every win in a row in one spin is one step of the build: HATS, FILTER, SNARE. The 4th win in a row is the DROP: that win and every later win in the same spin is multiplied by the drop multiplier (x2 to x250). Before the Drop the refills are mostly card symbols; from the Drop on they bring far more premium symbols. An ENCORE carries on the same meter. The meter resets every spin. In the Warehouse and the Yacht the Bass multiplier takes its place.</p>
       <h2>SPECIALS</h2>
       <p class="note">They fire on the landed board before wins count, in this order.</p>
       <ul class="sp">${SPECIAL_RULE.map(([t, d, a]) => `<li>${a && AS.has(a) ? `<img class="sp-ic" src="${AS.url(a)}" alt="">` : ''}<b>${t}</b> ${d}</li>`).join('')}</ul>

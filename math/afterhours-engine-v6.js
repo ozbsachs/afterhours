@@ -1,3 +1,17 @@
+// AFTERHOURS engine v6 (2026-12-13, math v6). A copy of afterhours-engine-v5.js with three new set keys, all off by default, so a math
+// file without them plays round for round as on engine v5 (engine-v6-identity.js, logs/engine-v6-identity-v6.log):
+//  - bonusFloor (x bet, bonus sets; Oz 2026-12-13): a bonus that STARTS in a set with bonusFloor X pays at least X in total. The floor
+//    is a top-up after the last bonus spin, measured on the bonus win (round total minus the triggering spin's pay; for buys and GUEST
+//    the trigger pay is 0). It never changes a roll, a draw or a spin. Capped or Black Card bonuses are never topped up. The floor
+//    belongs to the starting set, so it holds through upgrades (a natural Beach that upgrades to Warehouse keeps the Beach floor).
+//    Record: one extra entry at the end of the round's spins list, after the last bonus spin:
+//      { kind: 'floor', venue, floor: X, before, topUp, total }   (before / total = round totals, like spin.total; topUp = total - before)
+//  - floorTopUp (true, single-spin sets with floorX; VIP SPIN): instead of replaying a spin under floorX (the v2 floor rule, which skews
+//    the specials a player sees), the spin is played once and topped up to floorX. Same record entry as above after the spin record
+//    (venue 'Rooftop'). BLACK CARD keeps the v2 replay rule (its specials are fixed, so nothing is skewed).
+//  - bouncerW (11 weights, 10 pay symbols + wild): the Bouncer's gaps refill with these weights instead of the landing weights w.
+// Bass Drop note (the v0 to v5 comments said "start x2"): bassStart is a LADDER index. Warehouse sets carry bassStart 2 = x3 (what the
+// books and the in-game rules show). A set without bassStart (the Yacht) starts at index 1 = x2.
 // AFTERHOURS engine v5 (2026-12-10, math v5). A copy of afterhours-engine-v4.js with ONE change behind a new set key, so a math file
 // without it plays round for round as on engine v4 (engine-v5-identity.js, logs/engine-v5-identity.log):
 //  - wrHold (VOLTA / Yacht, default off). Oz 2026-12-10: "if I get first [and] second it should always hit the first one, and the wilds
@@ -29,7 +43,7 @@
 //    the guard. The Black Card draw happens on the first try only, so its rate per round stays exactly the set's rate. The round
 //    record carries only the spin that counts, plus floor: { x, rerolls }. Every draw still comes from the round's seeded RNG.
 //    Only sets without scatters may carry it (checked in prepare).
-// Also used by v2 without a new rule: bassStart (existing key) = 2 starts Bass Drop at x3.
+// Also used by v2 without a new rule: bassStart (existing key, a LADDER index) = 2 starts Bass Drop at x3.
 // v0 header follows.
 // AFTERHOURS engine v0 (2026-12-01). 6 reels x 4 rows, ways (4,096), tumbles, THE DROP, 7 base specials, ENCORE, 4 venue bonuses.
 // Laid out like the HUBRIS engine (O-output/62-icarus/math/hubris-engine-v1.2.js): prepare(doc) turns the math json into the fast
@@ -52,8 +66,9 @@
 //    reel can land a scatter with chance qe), then one more full tumble sequence. 3+ scatters then trigger the bonus.
 //  - Scatter count after the last tumble picks the venue: 3 Beach, 4 Warehouse, 5 VOLTA, 6 Yacht. At most one scatter per reel.
 //  - Bonuses: 10 spins. Beach WRISTBANDS: cash wristbands stick, all collected at the end of every spin. Warehouse BASS DROP:
-//    CHOICE: the Bass multiplier is live from the first bonus spin at x2 ("start x2"): every win in the bonus is multiplied by it,
-//    and each drop (a spin reaching step 4) moves it up one rung for the rest of the bonus (x3, x4, x5, x10 ... cap x250). VOLTA STROBE: every winning cell lights (by position, for the
+//    CHOICE: the Bass multiplier is live from the first bonus spin at LADDER[bassStart]: x3 in every Warehouse set (bassStart 2),
+//    x2 in the Yacht (no bassStart). Every win in the bonus is multiplied by it, and each drop (a spin reaching step 4) moves it up one
+//    rung for the rest of the bonus (x3 -> x4, x5, x10 ... cap x250). VOLTA STROBE: every winning cell lights (by position, for the
 //    whole bonus); when all 4 cells of an eligible reel are lit it turns into a wild reel for the rest of the bonus.
 //    CHOICE (needed with tumbles): a wild reel turns wild at once and then LANDS WILD at the start of every later spin; inside a spin
 //    its wilds pop like any wild when they win. Fixed wild reels would never let a tumble end (reels 2 and 3 wild = every reel-1
@@ -63,7 +78,8 @@
 //    Yacht AFTERPARTY: Bass Drop and Strobe at once, plus a Black Card chance per spin.
 //  - Retrigger: 3 scatters in a bonus spin = +5 spins. 4+ in Beach, Warehouse or VOLTA = upgrade one venue, spins left kept.
 //    CHOICE (carry rule): Beach -> Warehouse clears the wristbands (they were paid every spin); Warehouse -> VOLTA starts Strobe fresh
-//    (the Bass level does not apply in VOLTA); VOLTA -> Yacht keeps every lit cell and wild reel, Bass starts at x2; Beach -> Warehouse: Bass starts at x2.
+//    (the Bass level does not apply in VOLTA); VOLTA -> Yacht keeps every lit cell and wild reel, Bass starts at x2 (Yacht);
+//    Beach -> Warehouse: Bass starts at x3 (Warehouse bassStart 2).
 //    In Yacht 4+ scatters = +5 spins. A bonus never runs more than 100 spins (guard; never reached in sims).
 'use strict';
 
@@ -126,11 +142,14 @@ function prepSet(s, name) {
     dropAt: s.dropAt || 4, dropW: cdfOf(s.dropW || Z12()),
     bass: venue === 2 || venue === 4, strobe: venue === 3 || venue === 4, bands: venue === 1, bassStart: s.bassStart || 1,
     spins: s.spins || 10, pb: s.pb || 0, b1: s.b1 || 0, bmax: s.bmax || 12, bandV: Float64Array.from(s.bandV || [1]), bandW: cdfOf(s.bandW || [1]),
-    floorX: s.floorX || 0, floorTries: s.floorTries || 1000,
+    floorX: s.floorX || 0, floorTries: s.floorTries || 1000, floorTopUp: !!s.floorTopUp, bonusFloor: s.bonusFloor || 0,
+    bouncerW: s.bouncerW ? cdfOf(s.bouncerW) : null,
     collect: venue === 1 && !!s.collect, nateP: s.nateP || 0, nateX: s.nateX || 2, bandUpP: s.bandUpP || 0, friendsP: s.friendsP || 0, friendsW: cdfOf(s.friendsW || [1, 1, 1]), lastCall: s.lastCall !== false,
     wrRoll: s.wrRoll == null ? 1 : s.wrRoll, wrMax: s.wrMax || R, wrHold: !!s.wrHold, wrRefillP: s.wrRefillP || 0,
     bouncerNoLow: !!s.bouncerNoLow, neonR: s.neonReels ? Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => s.neonReels.includes(r) ? 1 : 0)) : null, wr: Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => (s.wr || [1, 2]).includes(r) ? 1 : 0)), next: s.next || null, retrig: s.retrig || 5,
   };
+  if (s.bouncerW && s.bouncerW.length !== 11) throw new Error(name + ': bouncerW needs 11 weights');
+  if (S.bouncerW) S.blut = lutOf(S.bouncerW);
   S.dcdf = cdfOf(s.twDrop || tw); S.lut = lutOf(S.cdf); S.tlut = lutOf(S.tcdf); S.nlut = lutOf(S.ncdf); S.dlut = lutOf(S.dcdf);
   if (S.neonM.length !== 12 || S.dropW.length !== 12 || (S.neonG && S.neonG.length !== 12)) throw new Error(name + ': ladder weights must cover the 12 steps x2..x250');
   if (S.bandV.length !== S.bandW.length) throw new Error(name + ': bandV / bandW lengths differ');
@@ -256,7 +275,8 @@ class Game {
       if (j === 0) {   // Bouncer: every low symbol leaves; the gaps refill from above (landing weights w; bouncerNoLow: no lows in the refill)
         let n = 0; const cells = rs ? [] : null;
         for (let i = 0; i < C; i++) if (!fx[i] && sym[i] >= 5 && sym[i] <= 9) { this.mk[i] = 1; n++; if (cells) cells.push([(i / H) | 0, i % H]); }
-        this.refill(S, S.bouncerNoLow ? S.ncdf : S.cdf, S.bouncerNoLow ? S.nlut : S.lut, false);
+        if (S.bouncerW) this.refill(S, S.bouncerW, S.blut, false);   // v6: his own refill weights
+        else this.refill(S, S.bouncerNoLow ? S.ncdf : S.cdf, S.bouncerNoLow ? S.nlut : S.lut, false);
         if (rs) rs.push({ special: 'bouncer', removed: cells, grid: grid(this) });
       } else if (j === 1) {   // Glowstick: n glowsticks land, all reveal as one pay symbol
         const want = draw(rng, S.glowN), nf = this.freeCells(true), fr = this.free, n = Math.min(want, nf);
@@ -436,7 +456,7 @@ const floor2 = x => Math.floor(x * 100 + 1e-7) / 100;
 // a bonus played with settings block `name` (it may upgrade through `next`). start = what the round already won.
 // returns { pay (round total), path, venue (final), upgrades, retrigs, spins, bassTop, wildReels, bands, black }
 function bonus(g, P, name, start, rec) {
-  const cap = P.cap; let S = P.sets[name], tot = start, path = null;
+  const cap = P.cap; let S = P.sets[name], tot = start, path = null; const bFloor = S.bonusFloor;
   g.fx.fill(0); g.bv.fill(0); g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); g.bassLive = false; g.bassIdx = 0;
   if (S.bass) { g.bassLive = true; g.bassIdx = S.bassStart; }
   let left = S.spins, played = 0, upgrades = 0, retrigs = 0, bassTop = 0, black = false;
@@ -457,7 +477,7 @@ function bonus(g, P, name, start, rec) {
         S = P.sets[S.next]; upgrades++; change = { from: VENUES[from], to: VENUES[S.venue] };
         if (from === 1) { for (let i = 0; i < C; i++) if (g.sym[i] === BAND) { g.fx[i] = 0; g.bv[i] = 0; g.sym[i] = 0; } }   // wristbands paid out, cleared
         if (from === 2) { g.bassLive = false; g.bassIdx = 0; }
-        if (S.bass) { g.bassLive = true; g.bassIdx = S.bassStart; }   // Warehouse / Yacht: Bass starts at x2 (Yacht keeps lit cells and wild reels)
+        if (S.bass) { g.bassLive = true; g.bassIdx = S.bassStart; }   // Warehouse: Bass starts at x3 (bassStart 2); Yacht at x2 (keeps lit cells and wild reels)
         if (S.venue === 3 && from !== 3) { g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); }
       } else if (n >= 3) { left += S.retrig; add = S.retrig; retrigs++; }
       if (S.collect && S.lastCall && left === 0 && !change && st.nateCell < 0) { lastCall = g.bandSum() * S.nateX; tot += lastCall; }
@@ -467,10 +487,15 @@ function bonus(g, P, name, start, rec) {
     if (rec) { const sr = rs[0]; Object.assign(sr, { spin: played, spinsLeft: left, pay: floor2(tot) - floor2(before), total: floor2(tot), retrigger: add ? { add } : null, venueChange: change }); if (lastCall) sr.nate = { reel: null, row: null, collected: lastCall, x: S.nateX, lastCall: true }; rec.push(sr); }
     if (path) break;
   }
+  let topUp = 0;
+  if (bFloor > 0 && !path && tot - start < bFloor - 1e-9) {   // v6 bonusFloor: top up the bonus win to the floor (no roll changes)
+    const before = tot; tot = start + bFloor; topUp = +(floor2(tot) - floor2(before)).toFixed(2);
+    if (rec) rec.push({ kind: 'floor', venue: VENUES[S.venue], floor: bFloor, before: floor2(before), topUp, total: floor2(tot) });
+  }
   let wr = 0; for (let r = 0; r < R; r++) wr += g.wreel[r] + g.wpend[r];   // v5: armed reels count (they won their roll)
   let nb = 0; for (let i = 0; i < C; i++) if (g.sym[i] === BAND) nb++;
   g.fx.fill(0); g.bv.fill(0); g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); g.bassLive = false; g.bassIdx = 0;
-  return { pay: tot, path, venue: S.venue, upgrades, retrigs, spins: played, bassTop, wildReels: wr, bands: nb, black };
+  return { pay: tot, path, venue: S.venue, upgrades, retrigs, spins: played, bassTop, wildReels: wr, bands: nb, black, topUp };
 }
 
 // base / HYPE / VIP / BLACK spin, then the bonus a base or HYPE spin triggers
@@ -479,7 +504,12 @@ function baseRound(g, P, S, kind, rec) {
   g.fx.fill(0); g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); g.bassLive = false;
   const scat = S.kOn;
   let st, rerolls = 0;
-  if (S.floorX > 0) {   // v2 floor rule: replay the whole spin until it pays at least floorX (Black Card drawn on the first try only)
+  let floorRec = null;
+  if (S.floorX > 0 && S.floorTopUp) {   // v6: one spin, topped up to floorX (no replay, so the specials shown are the specials drawn)
+    st = g.spin(S, { scat, first: false, kind }, rec);
+    if (!st.black && floor2(st.pay) < S.floorX) { const before = floor2(st.pay); st.pay = S.floorX;
+      floorRec = { kind: 'floor', venue: VENUES[S.venue], floor: S.floorX, before, topUp: +(S.floorX - before).toFixed(2), total: S.floorX }; }
+  } else if (S.floorX > 0) {   // v2 floor rule: replay the whole spin until it pays at least floorX (Black Card drawn on the first try only)
     for (;;) {
       const tmp = rec ? [] : null;
       st = g.spin(S, { scat, first: false, kind, noBlack: rerolls > 0 }, tmp);
@@ -492,6 +522,7 @@ function baseRound(g, P, S, kind, rec) {
   if (st.pay >= P.cap) { out.x = P.cap; out.path = 'baseCap'; if (rec) Object.assign(rec[rec.length - 1], { pay: P.cap, total: P.cap }); return out; }
   const n = scat ? st.nsc : 0, t = n >= 6 ? 4 : n >= 3 ? n - 2 : 0;
   if (rec) Object.assign(rec[rec.length - 1], { pay: floor2(st.pay), total: floor2(st.pay) }, t ? { trigger: VENUES[t], via: st.encore === 2 ? 'encore' : 'scatters' } : {});
+  if (rec && floorRec) { Object.assign(rec[rec.length - 1], { pay: floorRec.before, total: floorRec.before }); rec.push(floorRec); }   // v6: the spin shows its own pay, the floor entry the top-up
   if (!t) { out.x = floor2(st.pay); return out; }
   out.trig = t; out.via = st.encore === 2 ? 'encore' : 'scat';
   const b = bonus(g, P, P.natural[t], st.pay, rec);

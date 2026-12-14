@@ -1409,3 +1409,70 @@ img { -webkit-user-drag: none; }
 /* Olly v5 (12-13): the symbols' idle loops pause while a spin or cascade runs (as they already do under a tier banner, line 333), so phones
    are not recalculating 80 to 100 running animations on every spin frame; at rest the board looks the same */
 #app.spinbusy .sym img, #app.spinbusy .sym.band.img .val { animation-play-state: paused; }
+
+/* ==== OZ-12-13 SPLASH TU (Oz: "super important": the intro matches the Time's Up intro layout; outside feedback on a sibling game: "more gap, and make the card a bit more bigger").
+   Layout and sizing only, copied from Time's Up (tu-skin.css splash block): one 1100 px column, three cards of equal size with a real gap (clamp 10px, 1.8vw, 26px),
+   the art on top at min(46cqw, 20vh), the title clamp(15px, 8.6cqw, 32px), one line under it at clamp(11px, 4.5cqw, 15px), then the max win with the number large
+   (label at .42em), the CONTINUE slab and a small quiet opt-out. Phones upright: three cards in one row, art over a short title, no body line. Phones on their side:
+   logo, max win and slab on the left, the three cards in a row on the right. AFTERHOURS keeps its neon palette, card art, copy and behaviour. This block overrides OZ-12-10. ==== */
+#splash { --isp: clamp(8px, 1.5vmin, 16px); --ah: min(46cqw, 20vh); }
+#splash .spbox { width: min(100%, 1100px); max-height: 100%; margin: auto; gap: clamp(8px, 2.2vh, 26px); justify-content: center; }
+#splash .splogo img { height: clamp(52px, 14vh, 140px); max-width: 92%; }
+#splash .spcards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.8vw, 26px); width: 100%; padding: 0; }
+#splash .spcard { container-type: inline-size; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; border-radius: 16px;
+  padding: var(--isp) calc(var(--isp) * 0.8) calc(var(--isp) * 1.1); gap: clamp(4px, 1vh, 10px); }
+#splash .spart { width: 100%; height: var(--ah); grid-row: auto; }
+#splash .c1 .spart { flex-direction: column; gap: 2px; }
+#splash .c1 .spart img { max-height: 64%; }
+#splash .c2 .spart img.vip { max-height: 96%; }
+#splash .c3 .spart img { max-height: 100%; }
+#splash .c1 .spart em { display: block; font-size: clamp(14px, 11cqw, 44px); }
+#splash .spcard b { align-self: auto; font-size: clamp(15px, 8.6cqw, 32px); line-height: 1.02; letter-spacing: 0.02em; text-wrap: balance; }
+#splash .spcard p { align-self: auto; max-width: none; font-size: clamp(11px, 4.5cqw, 15px); line-height: 1.25; letter-spacing: 0.01em; text-wrap: balance; }
+/* the max win: Time's Up "WIN UP TO 33,333x", the label small, the number large */
+#splash .spmax { font-size: clamp(11.8px, 2.6vmin, 28px); letter-spacing: 0.06em; display: flex; align-items: baseline; justify-content: center; gap: 0.5em; white-space: nowrap; }
+#splash .spmax b { font-size: clamp(28px, 6.2vmin, 66px); line-height: 1; letter-spacing: 0.02em; }
+#splash .spfoot { min-height: 0; width: auto; }
+#splash .go { font-size: clamp(17px, 2.7vmin, 28px); letter-spacing: 0.1em; padding: 0.55em 2em 0.5em; white-space: nowrap; border-radius: 14px; }
+#splash .spskip { font-size: clamp(10px, 1.3vmin, 13px); gap: 6px; padding: 3px 6px; }
+#splash .spskip input { width: 1.25em; height: 1.25em; }
+/* phones upright: logo, three cards in one compact row (art over a short title, no body line), the max win, the slab */
+@media (orientation: portrait) and (max-width: 620px) {
+  #splash { --isp: 7px; --ah: min(64cqw, 15vh); }
+  #splash .spbox { gap: clamp(10px, 2.6vh, 26px); }
+  #splash .spcards { gap: clamp(5px, 2vw, 10px); width: 100%; perspective: none; }
+  #splash .spcard { padding: 7px 4px 9px; gap: 6px; }
+  #splash .spcard b { font-size: clamp(12px, 13.5cqw, 19px); line-height: 1.05; letter-spacing: 0.01em; }
+  #splash .spcard p { display: none; }
+  #splash .c1 .spart em { font-size: clamp(11px, 15cqw, 20px); }
+  #splash .spmax { font-size: clamp(10.9px, 3.8vw, 18.5px); }
+  #splash .spmax b { font-size: clamp(26px, 9vw, 44px); }
+  #splash .go { font-size: clamp(16px, 5vw, 22px); }
+}
+/* phones on their side and Stake popouts: logo, max win and slab on the left, the three cards in a row on the right */
+@media (orientation: landscape) and (max-height: 520px) {
+  #splash { --isp: 7px; --ah: min(62cqw, 32vh); padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  #splash .spbox { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); grid-template-rows: auto auto auto auto; grid-template-areas: "logo cards" "max cards" "foot cards" "skip cards";
+    align-items: center; justify-items: center; align-content: center; column-gap: clamp(12px, 3vw, 32px); row-gap: clamp(4px, 2.4vh, 12px); width: min(100%, 900px); }
+  #splash .splogo { grid-area: logo; }
+  #splash .splogo img { height: auto; width: min(100%, 46vh * 1.9); max-height: 24vh; }
+  #splash .spmax { grid-area: max; font-size: clamp(8.4px, 3.2vh, 15px); }
+  #splash .spmax b { font-size: clamp(20px, 7.6vh, 36px); }
+  #splash .spfoot { grid-area: foot; }
+  #splash .spskip { grid-area: skip; }
+  #splash .spcards { grid-area: cards; gap: clamp(6px, 1.4vw, 12px); perspective: none; }
+  #splash .spcard { padding: 8px 4px 10px; gap: 6px; border-radius: 12px; }
+  #splash .spcard b { font-size: clamp(12px, 11.5cqw, 20px); line-height: 1.05; }
+  #splash .spcard p { display: none; }
+  #splash .c1 .spart em { font-size: clamp(11px, 15cqw, 20px); }
+  #splash .go { font-size: clamp(14px, 4.6vh, 20px); }
+}
+@media (max-height: 300px) {
+  #splash { --isp: 4px; --ah: min(62cqw, 26vh); padding: 5px 8px; }
+  #splash .spbox { column-gap: 10px; row-gap: 4px; grid-template-columns: minmax(0, 0.66fr) minmax(0, 1.34fr); }
+  #splash .spcards { gap: 5px; }
+  #splash .spcard { padding: 4px 2px 5px; gap: 3px; }
+  #splash .spcard b { font-size: 10.5px; }
+  #splash .spmax b { font-size: clamp(15px, 9vh, 22px); }
+}
+/* ==== end OZ-12-13 SPLASH TU ==== */
