@@ -426,23 +426,26 @@
   }
   const MODE_ART = { HYPE: [null, 'sym-scatter'], VIP: [null, 'sym-spray'], GUEST: [null, 'env-closed'], BEACH: ['cover-beach', 'sym-band'], WAREHOUSE: ['cover-warehouse', 'sym-vinyl'], VOLTA: ['cover-volta', 'sym-wild'], BLACK: [null, 'sym-blackcard'] };
   // FEATURES menu (Oz 2026-12-10, Time's Up layout): SPINS = modes that stay on and change every spin; BONUS BUYS = one-shot buys.
-  // A buy closes the menu, asks CONFIRM / CANCEL, and on CONFIRM plays the round straight away; afterwards the earlier spin mode is back.
+  // Oz 12-14: everything is a toggle, like Time's Up. A buy asks CONFIRM / CANCEL the first time; on CONFIRM it is ARMED (S.mode stays on, the menu
+  // closes) and every SPIN plays it at its price until it is tapped off (no confirm) or HYPE / another buy is armed. Only one mode is on at a time.
   const SPIN_MODES = ['BASE', 'HYPE'];
+  const BUY_MODES = ['VIP', 'GUEST', 'BEACH', 'WAREHOUSE', 'VOLTA', 'BLACK'];
   function closeModeMenu() { $('#modeMenu').classList.remove('on'); lockInput(300); }
   async function buyFromMenu(m) {
-    if (S.busy || confirmOpen || P.cfg.prices[m] * bet() > S.balance) return;
+    if (S.busy || confirmOpen) return;
+    if (S.mode === m) { S.mode = 'BASE'; confirmedKey = ''; closeModeMenu(); hud(); return; }   // armed: tap again switches it off
+    if (P.cfg.prices[m] * bet() > S.balance) return;
     const prev = S.mode; $('#modeMenu').classList.remove('on');
     S.mode = m; hud();
     const ok = await confirmBuy(m);
     if (!ok) { S.mode = prev; hud(); return; }
-    let t = 0; while ((inputLocked() || overlayUp()) && t++ < 40) await new Promise(r => setTimeout(r, 50));   // confirmBuy's own 400 ms input lock
-    await playRoundUI(m);
-    S.mode = SPIN_MODES.includes(prev) ? prev : 'BASE'; hud();
+    confirmedKey = m + '@' + S.betIdx;   // armed: SPIN does not ask again at this bet
+    hud();
   }
   function buildModeMenu() {
     const list = $('#modeList'); list.innerHTML = '';
     const sec = (title, cls) => { const s = document.createElement('section'); s.className = 'mmSec ' + cls; s.innerHTML = `<h3 class="mmSign">${title}</h3>`; const g = document.createElement('div'); g.className = 'mmGrid'; s.appendChild(g); list.appendChild(s); return g; };
-    const spins = sec('SPINS', 'mmSpins'), buys = sec('BONUS BUYS', 'mmBuys');
+    const buys = sec('BONUS BUYS', 'mmBuys'), spins = sec('SPINS', 'mmSpins');   // Oz 12-14: buys first, then spins
     for (const m of E.MODES) {
       const price = P.cfg.prices[m], isSpin = SPIN_MODES.includes(m), cost = price * bet();
       const MA = MODE_ART[m] || [], bgU = MA[0] && AS.has(MA[0]) ? AS.url(MA[0]) : '', icU = MA[1] && AS.has(MA[1]) ? AS.url(MA[1]) : '';
@@ -450,13 +453,13 @@
       if (isSpin) {
         const on = m === S.mode, b = document.createElement('button'); b.className = 'mmRow m-' + m + (on ? ' sel' : ''); b.dataset.mode = m;
         b.innerHTML = (icU ? `<img class="mi" src="${icU}" alt="" draggable="false">` : '<span class="mi"></span>') + `<span class="tx"><b>${MODE_INFO[m][0]}</b><small>${MODE_INFO[m][1]}</small></span><span class="px">${price === 1 ? 'normal bet' : mult + ' &middot; ' + fmt(cost)}</span><span class="tg">${on ? 'ON' : 'OFF'}</span>`;
-        b.onclick = () => { S.mode = m; confirmedKey = ''; closeModeMenu(); hud(); };
+        b.onclick = () => { S.mode = on && m !== 'BASE' ? 'BASE' : m; confirmedKey = ''; closeModeMenu(); hud(); };   // Oz 12-14: HYPE is a one-tap toggle; arming it turns a buy off
         spins.appendChild(b);
       } else {
-        const can = cost <= S.balance, c = document.createElement('div'); c.className = 'mmCard m-' + m + (can ? '' : ' off'); c.dataset.mode = m;
+        const on = m === S.mode, can = cost <= S.balance || on, c = document.createElement('div'); c.className = 'mmCard m-' + m + (can ? '' : ' off') + (on ? ' sel' : ''); c.dataset.mode = m;
         if (bgU) { c.style.setProperty('--mbg', `url("${bgU}")`); c.classList.add('hasbg'); }
-        c.innerHTML = (icU ? `<img class="mi" src="${icU}" alt="" draggable="false">` : '') + `<b>${MODE_INFO[m][0]}</b><div class="pr"><span class="big">${fmt(cost)}</span><span class="mx">${mult}</span></div><small>${MODE_INFO[m][1]}</small><button class="mmBuy" type="button"${can ? '' : ' disabled'}>BUY</button>`;
-        c.querySelector('.mmBuy').onclick = e => { e.stopPropagation(); buyFromMenu(m); };
+        c.innerHTML = (icU ? `<img class="mi" src="${icU}" alt="" draggable="false">` : '') + `<b>${MODE_INFO[m][0]}</b><div class="pr"><span class="big">${fmt(cost)}</span><span class="mx">${mult}</span></div><small>${MODE_INFO[m][1]}</small><button class="mmBuy tg" type="button"${can ? '' : ' disabled'}>${on ? 'ON' : 'OFF'}</button>`;
+        c.onclick = () => { if (can) buyFromMenu(m); };
         buys.appendChild(c);
       }
     }
@@ -947,8 +950,7 @@
     document.querySelectorAll('.cell.scatter').forEach(c => c.classList.add('raised'));
     await wait(250);
     $('#dark').classList.remove('on'); document.querySelectorAll('.cell.raised').forEach(c => c.classList.remove('raised'));
-    if (enc.bonus) { AU.cue('crowd-cheer', 'encore'); await banner('ENCORE HIT', enc.scatters + ' VIP PASSES', 1100, 'neon nc-gold', 'sym-scatter'); }
-    else AU.cue('crowd-ohhh');
+    if (enc.bonus) { AU.cue('crowd-cheer', 'encore'); await banner('ENCORE HIT', enc.scatters + ' VIP PASSES', 1100, 'neon nc-gold', 'sym-scatter'); }   // a missed ENCORE ends quietly (Oz 12-14: no crowd "aww")
   }
 
   // ---------- bonus ----------
@@ -1131,6 +1133,7 @@
     for (const sr of spins) {
       $('#bbSpins').textContent = `SPIN ${sr.spin} · ${sr.spinsLeft} LEFT`;
       ctx.base = prevTotal;
+      S.slam = false; hud();   // Oz 12-14: a slam only speeds the spin it was pressed on; every bonus spin starts at the base game speed
       await playSpin(sr, ctx);
       prevTotal = sr.total;
       best = Math.max(best, sr.pay);
@@ -1154,6 +1157,7 @@
       }
       await wait(250);
     }
+    S.slam = false; hud();
     await showFloor(floorRec, ctx);
     const last = floorRec || spins[spins.length - 1];
     const bonusWin = last.total - (ctx.roundStart || 0);
@@ -1166,10 +1170,38 @@
 
   // ---------- a full round ----------
   function nextSeed() { if (S.seed !== null) return (S.seed++) >>> 0; const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; }
+  // the VIP PASS trigger moment (pulse, sound, banner), shared by a natural trigger and a bought bonus
+  async function passMoment(n, sub) {
+    document.querySelectorAll('.cell.scatter').forEach(c => anim(c, [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', filter: 'brightness(1.8)' }, { transform: 'scale(1)' }], 700, { iterations: 2 }));
+    flash('var(--gold)', 600); AU.trigger(n); react('hostess', 'toast'); react('nate', 'cheer');
+    dimBoard(true);   // fix round 3 (judge 57 fix 10): the board dims under the passes; venueIntro lifts it under the cover
+    await banner(n + ' VIP PASSES', sub, 1800, 'neon nc-gold', 'sym-scatter');
+  }
+  // Oz 12-14: scatter count that picks the venue in the engine (3 Beach, 4 Warehouse, 5 VOLTA)
+  const BUY_PASSES = { Beach: 3, Warehouse: 4, VOLTA: 5 };
+  // a cosmetic board with n VIP PASSES on distinct reels. No wild, no band, no special; reel 0 and reel 1 share no pay symbol, so no way can pay.
+  // It never touches the math, the balance or the round total.
+  function passBoard(n) {
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5), A = all.slice(0, 5), B = all.slice(5);
+    const reels = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, n);
+    return Array.from({ length: R }, (_, r) => {
+      const pool = r === 0 ? A : r === 1 ? B : all, col = Array.from({ length: H }, () => pick(pool));
+      if (reels.includes(r)) col[Math.floor(Math.random() * H)] = SCAT;
+      return col;
+    });
+  }
+  async function passSpin(n, sub, ctx) {
+    S.slam = false; hud();
+    resetMeter(null); AU.spinStart();
+    await dropIn(passBoard(n));   // the same drop-in a fresh base spin uses
+    await passMoment(n, sub);
+    S.slam = false;
+  }
   async function playRoundUI(mode, seed) {
     if (S.busy) return;
     const cost = bet() * P.cfg.prices[mode];
-    if (S.balance < cost) { await banner('NOT ENOUGH', 'Lower the bet', 1000, 'neon nc-pink'); return; }
+    if (S.balance < cost) { if (S.mode === mode && BUY_MODES.includes(mode)) { S.mode = 'BASE'; confirmedKey = ''; hud(); } await banner('NOT ENOUGH', 'Lower the bet', 1000, 'neon nc-pink'); return; }   // Oz 12-14: an armed buy the balance cannot cover switches off
     S.busy = true; S.slam = false; hud();
     $('#app').classList.toggle('blackRound', mode === 'BLACK');   // roast 12-08 item 6: the BLACK CARD spin plays on a gold-lit board (style.css)
     try {
@@ -1193,19 +1225,19 @@
       holdWin = rec[0].kind !== 'envelope' && rec[0].kind !== 'buy' && !rec[0].trigger && tierSteps(out.x, P.cfg.prices[mode]).length > 0;
       let i = 0;
       if (rec[0].kind === 'envelope') {
+        // Oz 12-14: a bought bonus lands VIP PASSES first, like a natural trigger (cosmetic board, pays nothing)
+        await passSpin(3, 'Your name is on the GUEST LIST', ctx);
         await envelope(rec[0].venue); i = 1;
         await playBonus(rec.slice(1), ctx, 'GUEST LIST');
       } else if (rec[0].kind === 'buy') {
+        await passSpin(BUY_PASSES[rec[0].venue] || 3, 'Nate takes you to the ' + VENUE_INFO[rec[0].venue][0], ctx);
         await playBonus(rec.slice(1), ctx, 'BONUS BOUGHT');
       } else {
         await playSpin(rec[0], ctx);
         const sr = rec[0];
         setWin(sr.total !== undefined ? sr.total : ctx.spinWin);
         if (sr.trigger) {
-          document.querySelectorAll('.cell.scatter').forEach(c => anim(c, [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', filter: 'brightness(1.8)' }, { transform: 'scale(1)' }], 700, { iterations: 2 }));
-          flash('var(--gold)', 600); AU.trigger(sr.scatters); react('hostess', 'toast'); react('nate', 'cheer');
-          dimBoard(true);   // fix round 3 (judge 57 fix 10): the board dims under the passes; venueIntro lifts it under the cover
-          await banner(sr.scatters + ' VIP PASSES', 'Nate takes you to the ' + VENUE_INFO[sr.trigger][0], 1800, 'neon nc-gold', 'sym-scatter');
+          await passMoment(sr.scatters, 'Nate takes you to the ' + VENUE_INFO[sr.trigger][0]);
           ctx.roundStart = sr.total; ctx.base = sr.total;
           await playBonus(rec.slice(1), ctx, sr.via === 'encore' ? 'ENCORE TRIGGER' : 'BONUS');
         } else if (rec.length > 1 && rec[rec.length - 1].kind === 'floor') await showFloor(rec[rec.length - 1], ctx);   // a one-spin buy (VIP SPIN) with a floor
@@ -1221,7 +1253,8 @@
         await banner(xb(out.x), (+(out.x / price).toFixed(2)).toLocaleString('en-US') + 'x the buy price', 1500, 'neon nc-gold');
       S.tierCards = (S.tierCards || 0) + (!ctx.celebrated && tierSteps(out.x, P.cfg.prices[mode]).length ? 1 : 0);
       S.rounds++;
-      if (['GUEST', 'BEACH', 'WAREHOUSE', 'VOLTA', 'VIP', 'BLACK'].includes(mode)) S.mode = 'BASE';
+      // Oz 12-14: an armed buy stays armed after the round; only a balance that no longer covers it switches it off
+      if (BUY_MODES.includes(S.mode) && S.balance < bet() * P.cfg.prices[S.mode]) { S.mode = 'BASE'; confirmedKey = ''; hud(); await banner('NOT ENOUGH', 'Lower the bet', 1000, 'neon nc-pink'); }
     } catch (e) { console.error(e); S.errors.push(String(e)); }
     // fix round 1 (judge 55 item 6): no blanket lock after a round. A plain round takes the next SPIN tap at once; every overlay
     // (card, scene, tier card, confirm) still locks presses as it closes (lockInput in each), so a press meant to skip one never spins.
@@ -1595,20 +1628,22 @@
     });
   }
   let confirmedKey = '';
+  // Oz 12-14: a tap that closes a card or lands on an overlay or banner is not a slam. A slam (T() x0.3) only speeds the spin it was pressed on.
+  const tapIsOverlay = () => overlayUp() || inputLocked() || bannersUp > 0;
   async function onSpin() {
-    if (AUTO.n > 0) { AUTO.n = 0; hud(); if (S.busy) { S.slam = true; skipNow(); } return; }   // the spin slab stops autoplay
-    if (S.busy) { S.slam = true; skipNow(); hud(); return; }
+    if (AUTO.n > 0) { AUTO.n = 0; hud(); if (S.busy && !tapIsOverlay()) { S.slam = true; skipNow(); } return; }   // the spin slab stops autoplay
+    if (S.busy) { if (!tapIsOverlay()) { S.slam = true; skipNow(); hud(); } return; }
     if (confirmOpen || inputLocked() || overlayUp()) return;
     const m = S.mode, k = m + '@' + S.betIdx;
     if (P.cfg.prices[m] > 2 && S.balance >= bet() * P.cfg.prices[m] && confirmedKey !== k) {
       if (!(await confirmBuy(m))) return;
-      if (m === 'HYPE') confirmedKey = k;
+      confirmedKey = k;   // a mode that stays on (HYPE or an armed buy) asks once per mode and bet
     }
     playRoundUI(m);
   }
   $('#spin').onclick = () => onSpin();
   // tap the board (or press Space) to skip: lands the reels, cuts a tease short
-  $('#board').addEventListener('click', () => { if (S.busy) { S.slam = true; skipNow(); hud(); } });
+  $('#board').addEventListener('click', () => { if (S.busy && !tapIsOverlay()) { S.slam = true; skipNow(); hud(); } });
   window.addEventListener('keydown', e => {
     const key = e.code === 'Space' || e.code === 'Enter';
     if (key) e.preventDefault();
