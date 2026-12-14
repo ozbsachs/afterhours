@@ -12,14 +12,14 @@
     HYPE: ['HYPE', 'Bonus 5x as likely'],
     VIP: ['VIP SPIN', 'One spin, a guaranteed special, always pays at least 6x bet, no scatters'],
     GUEST: ['GUEST LIST', 'Sealed envelope: Beach, Warehouse or VOLTA'],
-    BEACH: ['BEACH', 'Buy WRISTBANDS (the 3 VIP PASSES bonus)'],
+    BEACH: ['BEACH', 'Buy WILD REEL (the 3 VIP PASSES bonus)'],
     WAREHOUSE: ['WAREHOUSE', 'Buy BASS DROP (the 4 VIP PASSES bonus)'],
     VOLTA: ['VOLTA', 'Buy STROBE (the 5 VIP PASSES bonus)'],
     BLACK: ['BLACK CARD', 'Neon wild x100 plus a Salt Shaker, always pays at least 100x bet'],
   };
   const VENUE_INFO = {
     Rooftop: ['ROOFTOP BAR', ''],
-    Beach: ['BEACH', 'WRISTBANDS', 'Wristbands pile up. The Bouncer bumps them, the girls bring more, and Nate collects them all at x2.'],
+    Beach: ['BEACH', 'WILD REEL', 'Winning cells light up. Light a whole reel and it can turn into a wild reel for the rest of the bonus. One wild reel at most.'],
     Warehouse: ['WAREHOUSE', 'BASS DROP', 'The drop never resets. Every drop moves the Bass up one rung, all bonus long.'],
     VOLTA: ['VOLTA', 'STROBE', 'Light a whole reel and roll the lights: 1 in 3 it lands fully WILD from the next spin, or it shorts out and you light it again.'],
     Yacht: ['THE YACHT', 'AFTERPARTY', '6 VIP PASSES. Bass Drop and Strobe together, and the Black Card lands more often.'],
@@ -377,14 +377,14 @@
   // when the pill's own spot would touch the board (phone portrait) it takes the MAX WIN plaque's place for its life.
   let popTok = 0;
   function popup(html, ms = 900) {
-    const tok = ++popTok, bb = $('#bonusbar'), pl = $('#cab .plaque');
-    if (bb.classList.contains('on')) { const m = $('#bbMsg'); m.innerHTML = html; bb.classList.add('msg'); if (pl) pl.style.opacity = '0';   // its pill is taller than the bar: the plaque steps out for its life
+    const tok = ++popTok, bb = $('#bonusbar'), pl = null;   // Oz 12-14: the MAX WIN plaque is gone; the pill that used to take its place now takes the bar's (below)
+    if (bb.classList.contains('on')) { const m = $('#bbMsg'); m.innerHTML = html; bb.classList.add('msg');
       return anim(m, [{ opacity: 0, transform: 'translate(-50%, -50%) scale(0.85)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.05)', offset: 0.18 }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.85 }, { opacity: 0, transform: 'translate(-50%, -50%) scale(1)' }], ms)
         .then(() => { if (tok === popTok) { bb.classList.remove('msg'); if (pl) pl.style.opacity = ''; } }); }
     const p = $('#popup'); p.innerHTML = html; p.style.top = ''; if (pl) pl.style.opacity = '';
     const br = $('#board').getBoundingClientRect(), host = p.offsetParent && p.offsetParent.getBoundingClientRect();
     p.getAnimations().forEach(a => a.cancel()); const pr = p.getBoundingClientRect();
-    if (pl && host && pr.top < br.bottom + 2) { const q = pl.getBoundingClientRect(); p.style.top = Math.max(br.bottom + 3 - host.top, q.top + q.height / 2 - p.offsetHeight / 2 - host.top) + 'px'; pl.style.opacity = '0'; }
+    if (host && pr.top < br.bottom + 2) p.style.top = (br.bottom + 3 - host.top) + 'px';   // phone portrait: the pill's own spot would touch the board, so it drops just under it
     // bugfix 2026-12-08 (review 4 item 5): it used to rise 30 px into the bottom row over a wristband value; now it grows from its top edge and drifts down
     return anim(p, [{ opacity: 0, transform: 'translate(-50%, -4px) scale(0.8)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.08)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%, 2px) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 8px)' }], ms).then(() => { if (tok === popTok && pl) pl.style.opacity = ''; }); }
   let cardResolve = null;
@@ -423,8 +423,25 @@
     $('#betDown').disabled = $('#betUp').disabled = S.busy || AUTO.n > 0;
     $('#modeBtn').disabled = S.busy || AUTO.n > 0;
     $('#autoBtn').classList.toggle('on', AUTO.n > 0); $('#autoN').textContent = AUTO.n > 0 ? AUTO.n : '';
+    betRows();
   }
-  const MODE_ART = { HYPE: [null, 'sym-scatter'], VIP: [null, 'sym-spray'], GUEST: [null, 'env-closed'], BEACH: ['cover-beach', 'sym-band'], WAREHOUSE: ['cover-warehouse', 'sym-vinyl'], VOLTA: ['cover-volta', 'sym-wild'], BLACK: [null, 'sym-blackcard'] };
+  // Oz 12-14: the bet can be changed inside the FEATURES menu and on the CONFIRM card too. One code path for all three places: stepBet moves S.betIdx
+  // along BETS (the same ladder as the HUD buttons), repaints the HUD, and refreshes the open menu's prices. Never while a round is playing.
+  function betRows() {
+    const lock = S.busy || AUTO.n > 0;
+    for (const [d, v, u] of [['#mmBetDown', '#mmBetVal', '#mmBetUp'], ['#cBetDown', '#cBetVal', '#cBetUp']]) {
+      const D = $(d), V = $(v), U = $(u); if (!D || !V || !U) continue;
+      V.textContent = fmt(bet()); D.disabled = lock || S.betIdx <= 0; U.disabled = lock || S.betIdx >= BETS.length - 1;
+    }
+  }
+  function stepBet(dir) {
+    if (S.busy || AUTO.n > 0) return false;
+    const i = Math.min(BETS.length - 1, Math.max(0, S.betIdx + dir)); if (i === S.betIdx) return false;
+    S.betIdx = i; hud();
+    if ($('#modeMenu').classList.contains('on')) buildModeMenu();   // every price in the menu follows the bet
+    return true;
+  }
+  const MODE_ART = { HYPE: [null, 'sym-scatter'], VIP: [null, 'sym-spray'], GUEST: [null, 'env-closed'], BEACH: ['cover-beach', 'sym-wild'], WAREHOUSE: ['cover-warehouse', 'sym-vinyl'], VOLTA: ['cover-volta', 'sym-wild'], BLACK: [null, 'sym-blackcard'] };
   // FEATURES menu (Oz 2026-12-10, Time's Up layout): SPINS = modes that stay on and change every spin; BONUS BUYS = one-shot buys.
   // Oz 12-14: everything is a toggle, like Time's Up. A buy asks CONFIRM / CANCEL the first time; on CONFIRM it is ARMED (S.mode stays on, the menu
   // closes) and every SPIN plays it at its price until it is tapped off (no confirm) or HYPE / another buy is armed. Only one mode is on at a time.
@@ -463,6 +480,7 @@
         buys.appendChild(c);
       }
     }
+    betRows();
   }
 
   // ---------- specials ----------
@@ -735,10 +753,10 @@
 
   // the bonus bar's running total follows the WIN box tumble by tumble (it used to jump only at the end of a spin)
   function liveBuild(ctx) {   // the bar's build (Bass, lit cells, wild reels) follows the board inside the spin too
-    if (!ctx.inBonus) return; const v = $('#app').dataset.venue; if (v === 'Beach' || v === 'Rooftop') return;
+    if (!ctx.inBonus) return; const v = $('#app').dataset.venue; if (v === 'Rooftop') return;
     $('#bbBuild').textContent = buildText({ litCells: [...document.querySelectorAll('.slot.lit')], wildReels: [...document.querySelectorAll('.wreel'), ...document.querySelectorAll('.armTag')], bassLevel: ctx.bassShown }, v);
   }
-  function liveBonusTotal(ctx) { if (ctx.inBonus) $('#bbTotal').textContent = 'BONUS ' + xb(ctx.base + ctx.spinWin - (ctx.roundStart || 0)); }
+  function liveBonusTotal(ctx) { if (ctx.inBonus) $('#bbTotal').textContent = 'TOTAL WIN ' + xb(ctx.base + ctx.spinWin - (ctx.roundStart || 0)); }
   async function dropMoment(value, bass) {
     // one beat of silence (the music cuts), lights out with it; the picture hits when the track slams back in
     const beat = 60000 / AU.bpm();
@@ -960,15 +978,15 @@
   const venueArt = v => 'bg-' + v.toLowerCase();
   const venueBg = v => AS.url(AS.has(venueArt(v)) ? venueArt(v) : 'bg-rooftop');
   function setVenue(v) {
-    const app = $('#app'); app.dataset.venue = v; $('#venueName').textContent = VENUE_INFO[v][0] + (VENUE_INFO[v][1] ? ' · ' + VENUE_INFO[v][1] : ''); if (app.classList.contains('cast')) layout();
+    const app = $('#app'); app.dataset.venue = v; $('#venueName').textContent = VENUE_INFO[v][0];   /* Oz 12-14: just the venue name, no STROBE after it */ if (app.classList.contains('cast')) layout();
     app.classList.toggle('ownbg', v !== 'Rooftop' && AS.has(venueArt(v))); app.classList.toggle('artbg', AS.has(venueArt(v))); setBg(venueBg(v));
   }
-  const TITLE_ART = { Beach: 'title-wristbands', Warehouse: 'title-bassdrop', VOLTA: 'title-strobe', Yacht: 'title-afterparty' };
+  const TITLE_ART = { Beach: null /* v7: no title art, the intro shows the text title WILD REEL */, Warehouse: 'title-bassdrop', VOLTA: 'title-strobe', Yacht: 'title-afterparty' };
   function buildText(sr, v) {
-    if (v === 'Beach') { const n = (sr && sr.wristbands) ? sr.wristbands.length : 0, t = n ? sr.wristbands.reduce((a, b) => a + b.value, 0) : 0; return `WRISTBANDS ${n} · ${xb(t)} ON BOARD`; }
+    if (v === 'Beach') { const w = ((sr && sr.wildReels) ? sr.wildReels.length : 0) + ((sr && sr.wildReelsNext) ? sr.wildReelsNext.length : 0); return w >= 1 ? 'WILD REELS 1/1 · MAXED' : 'WILD REELS 0/1'; }   // v7 (12-14): the Beach bonus is a weaker Strobe, one wild reel at most
     if (v === 'Warehouse') return (sr && sr.bassLevel) ? 'BASS x' + sr.bassLevel : 'BASS BUILDS';
     // roast 12-08 item 9: only reels 2 and 3 can turn WILD, so the chip counts to 2 and says MAXED once both are (it sat at LIT 24/24 for 7 spins)
-    if (v === 'VOLTA') { const w = ((sr && sr.wildReels) ? sr.wildReels.length : 0) + ((sr && sr.wildReelsNext) ? sr.wildReelsNext.length : 0); return w >= 2 ? 'WILD REELS 2/2 · MAXED' : `LIT ${(sr && sr.litCells) ? sr.litCells.length : 0}/24 · WILD REELS ${w}/2`; }
+    if (v === 'VOLTA') { const w = ((sr && sr.wildReels) ? sr.wildReels.length : 0) + ((sr && sr.wildReelsNext) ? sr.wildReelsNext.length : 0); return w >= 2 ? 'WILD REELS 2/2 · MAXED' : `WILD REELS ${w}/2`; }   // Oz 12-14: the LIT x/24 count left the bar
     if (v === 'Yacht') return `${(sr && sr.bassLevel) ? 'BASS x' + sr.bassLevel : 'BASS BUILDS'} · WILD REELS ${(sr && sr.wildReels) ? sr.wildReels.length : 0}`;
     return '';
   }
@@ -1115,7 +1133,7 @@
     flash('var(--gold)', 420, 0.25); AU.cue('count-tick', 1); react('nate', 'cheer');
     await banner('FLOOR +' + xb(fl.topUp), 'Guaranteed ' + (+fl.floor).toLocaleString('en-US') + 'x minimum', 1500, 'neon nc-gold');
     setWin(fl.total);
-    if (ctx && ctx.inBonus) $('#bbTotal').textContent = 'BONUS ' + xb(fl.total - (ctx.roundStart || 0));
+    if (ctx && ctx.inBonus) $('#bbTotal').textContent = 'TOTAL WIN ' + xb(fl.total - (ctx.roundStart || 0));
   }
   async function playBonus(spins, ctx, how) {
     const floorRec = spins.length && spins[spins.length - 1].kind === 'floor' ? spins[spins.length - 1] : null;
@@ -1129,7 +1147,7 @@
     let best = 0, prevTotal = ctx.roundStart || 0;
     ctx.bassNow = null; ctx.inBonus = true;
     ctx.onSync = sr => { $('#bbBuild').textContent = buildText(sr, venue); };
-    $('#bbVenue').textContent = VENUE_INFO[venue][1]; $('#bbBuild').textContent = buildText(null, venue); $('#bbTotal').textContent = 'BONUS ' + xb(0);
+    $('#bbBuild').textContent = buildText(null, venue); $('#bbTotal').textContent = 'TOTAL WIN ' + xb(0);
     for (const sr of spins) {
       $('#bbSpins').textContent = `SPIN ${sr.spin} · ${sr.spinsLeft} LEFT`;
       ctx.base = prevTotal;
@@ -1140,9 +1158,9 @@
       // roast 12-08 item 3: a big bonus spin (20x and up) gets its own moment, a short gold plate and the BIG sting, not only a character reaction
       if (sr.pay >= 20 && !sr.black) { AU.tier('BIG'); react('hostess', 'bigwin'); react('nate', 'cheer'); await banner('BIG HIT', xb(sr.pay) + ' · ' + (+sr.pay.toFixed(1)).toLocaleString('en-US') + 'x', 1300, 'neon nc-gold'); }
       setWin(sr.total);
-      $('#bbTotal').textContent = 'BONUS ' + xb(sr.total - (ctx.roundStart || 0));
+      $('#bbTotal').textContent = 'TOTAL WIN ' + xb(sr.total - (ctx.roundStart || 0));
       $('#bbBuild').textContent = buildText(sr, venue);
-      $('#bbBuild').classList.toggle('hot', venue !== 'Beach');
+      $('#bbBuild').classList.toggle('hot', true);
       if (sr.black) break;
       if (sr.retrigger) { flash('var(--gold)', 400); AU.retrigger(sr.retrigger.add); react('hostess', 'toast'); await banner('+' + sr.retrigger.add + ' SPINS', 'VIP PASSES', 1200, 'neon nc-gold', 'sym-scatter'); }
       if (sr.venueChange) {
@@ -1152,7 +1170,7 @@
         venue = sr.venueChange.to; resetMeter(null);
         if (sr.venueChange.from === 'Beach' || venue === 'VOLTA') clearBuild();
         if (venue === 'Warehouse' || venue === 'Yacht') { ctx.bassNow = null; }
-        $('#bbVenue').textContent = VENUE_INFO[venue][1]; $('#bbBuild').textContent = buildText(null, venue);
+        $('#bbBuild').textContent = buildText(null, venue);
         await venueIntro(venue, 'VENUE UPGRADE', sr.spinsLeft + ' SPINS LEFT');
       }
       await wait(250);
@@ -1218,7 +1236,7 @@
       // tier words) jumps to the front of the background decode line
       try {
         const vs = new Set(); for (const r of rec) for (const v of [r.venue, r.trigger, r.venueChange && r.venueChange.to]) if (COVER_ART[v]) vs.add(v);
-        const need = [...vs].flatMap(v => [COVER_ART[v], venueArt(v), TITLE_ART[v]]).concat(tierSteps(out.x, P.cfg.prices[mode]).map(t => t[3]));
+        const need = [...vs].flatMap(v => [COVER_ART[v], venueArt(v), TITLE_ART[v]]).filter(Boolean).concat(tierSteps(out.x, P.cfg.prices[mode]).map(t => t[3]));
         if (need.length) AS.queue(need, true);
       } catch (e) {}
       const ctx = { base: 0, spinWin: 0, roundStart: 0, paid: P.cfg.prices[mode] };
@@ -1445,10 +1463,12 @@
   const cabH = c => 4 * c + 2 * RAIL(c) + 0.56 * c + 0.6 * RAIL(c) + 10 + 12;
   // fix round 1 (judge 55 item 2): the bonus bar hangs clear of the MAX WIN plaque (half the plaque hangs under the cabinet), so its gap is
   // the plaque's lower half plus 5 px; rows: one on desktop and phone landscape (the bar shrinks its text to fit, fitBar), two in portrait
-  const PLQ = c => (Math.min(16, Math.max(11, c * 0.13)) * 1.25 + 4 + 7) / 2 + 5;
-  const BBF = c => Math.min(21, Math.max(13, c * 0.17));
+  // Oz 12-14: the MAX WIN plaque is gone and the bar (bigger now, text 0.165 of a cell = about 2.7% of the board width) sits under the cabinet
+  // where the plaque hung; PLQ is the gap between the cabinet and the bar
+  const PLQ = c => Math.min(12, Math.max(7, c * 0.06));
   let bbRows = 1;
-  const bbH = c => PLQ(c) + bbRows * (BBF(c) * 1.25 + 9) + (bbRows - 1) * 6;
+  const BBF = c => bbRows > 1 ? Math.min(20, Math.max(13, c * 0.22)) : Math.min(34, Math.max(14, c * 0.165));   // portrait (two rows) mirrors the style.css media rule
+  const bbH = c => PLQ(c) + bbRows * (BBF(c) * 1.6 + 6) + (bbRows - 1) * 6;
   function layout() {
     const st = $('#stage');
     const portrait = window.matchMedia('(max-aspect-ratio: 4/5)').matches;
@@ -1553,14 +1573,14 @@
     HYPE: 'Base game with the bonus 5x as likely.',
     VIP: 'One spin with a guaranteed base special. No scatters land. Always pays at least 6x your bet.',
     GUEST: 'A sealed envelope reveals one venue bonus at random.',
-    BEACH: 'Buys the Beach bonus: WRISTBANDS, 10 spins.',
+    BEACH: 'Buys the Beach bonus: WILD REEL, 10 spins.',
     WAREHOUSE: 'Buys the Warehouse bonus: BASS DROP, 10 spins.',
     VOLTA: 'Buys the VOLTA bonus: STROBE, 10 spins. Always pays at least 10x your bet.',
     BLACK: 'One spin with a guaranteed x100 Neon Multiplier Wild on reels 1 to 3 plus a Salt Shaker on a premium. Always pays at least 100x your bet.',
   };
   // the rules page only (the bonus intro cards keep the short VENUE_INFO line)
   const VENUE_RULE = {
-    Beach: 'Cash wristbands worth 0.5x to 50x your bet stick where they land and stay all bonus. When NATE lands he collects every wristband on the board at x2 (they stay for the next collect). The Bouncer can bump one wristband up to the next value, and the hostess can bring her friends: 2 to 4 extra wristbands. LAST CALL: if the final spin has no Nate, he comes anyway and collects once. A Beach you spin in (3 VIP PASSES) always pays at least 20x your bet.',
+    Beach: 'Every winning cell lights and stays lit for the whole bonus. Light all 4 cells of reel 2, 3 or 4 and the lights roll: 1 in 3 that reel becomes a wild reel for the rest of the bonus: from the next spin on it drops in as 4 WILDs on the first drop of every spin. Otherwise it shorts out, goes dark and can be lit again. At most one wild reel. 10 spins. 4 or more VIP PASSES move the party up to the Warehouse, and the lights and the wild reel clear. A Beach you spin in (3 VIP PASSES) always pays at least 20x your bet.',
     Warehouse: 'The Bass multiplier starts at x3 and multiplies every win in the bonus. Every drop moves it up one rung (x4, x5, x10, x15 and on up to x250). It never resets.',
     VOLTA: 'Winning cells stay lit for the whole bonus. Light all 4 cells of reel 2, 3, 4 or 5 and the lights roll: 1 in 3 that reel becomes a wild reel: from the next spin on it drops in as 4 WILDs on the first drop of every spin, and on the tumbles after it more wilds drop into it than into the other reels. Otherwise it shorts out, goes dark and can be lit again. Up to 2 wild reels. Every VOLTA bonus pays at least 10x your bet.',
     Yacht: '6 VIP PASSES, or move up from VOLTA. Bass Drop (from x2) and Strobe (with the VOLTA roll) together, and the Black Card lands more often. Never sold.',
@@ -1619,9 +1639,15 @@
       b.className = 'cardbox confirm';
       b.innerHTML = `<h2>CONFIRM</h2><h1>${MODE_INFO[m][0]}</h1><div class="big">${fmt(price * bet())}</div>
         <p class="cprice">${price.toLocaleString('en-US')}x your bet of ${fmt(bet())}${['HYPE'].includes(m) ? ' per spin' : ''}</p><p>${MODE_RULE[m]}</p>
+        <div class="betrow" id="cBetRow"><span class="bl">BET</span><button id="cBetDown" class="slab bx" type="button" aria-label="Bet down"><img src="assets/ui/minus.webp" alt="" draggable="false"></button><b id="cBetVal">${fmt(bet())}</b><button id="cBetUp" class="slab bx" type="button" aria-label="Bet up"><img src="assets/ui/plus.webp" alt="" draggable="false"></button></div>
         <div class="cbtns"><button class="cbtn no" id="cCancel">CANCEL</button><button class="cbtn yes" id="cOk">CONFIRM</button></div>`;
       c.classList.add('on');
-      const end = ok => { if (!confirmOpen) return; confirmOpen = null; c.classList.remove('on'); lockInput(400); res(ok); };
+      // Oz 12-14: the bet changes right here; the price and the "Nx your bet of $y" line follow it (same stepBet as the HUD buttons)
+      const paint = () => { b.querySelector('.big').textContent = fmt(price * bet()); b.querySelector('.cprice').textContent = `${price.toLocaleString('en-US')}x your bet of ${fmt(bet())}${['HYPE'].includes(m) ? ' per spin' : ''}`;
+        const ok = b.querySelector('#cOk'); ok.disabled = price * bet() > S.balance + 1e-9; betRows(); };
+      for (const [id, dir] of [['#cBetDown', -1], ['#cBetUp', 1]]) b.querySelector(id).onclick = e => { e.stopPropagation(); stepBet(dir); paint(); };
+      paint();
+      const end = ok => { if (!confirmOpen) return; if (ok && price * bet() > S.balance + 1e-9) return; confirmOpen = null; c.classList.remove('on'); lockInput(400); res(ok); };
       confirmOpen = end;
       b.querySelector('#cOk').onclick = e => { e.stopPropagation(); end(true); };
       b.querySelector('#cCancel').onclick = e => { e.stopPropagation(); end(false); };
@@ -1637,7 +1663,7 @@
     const m = S.mode, k = m + '@' + S.betIdx;
     if (P.cfg.prices[m] > 2 && S.balance >= bet() * P.cfg.prices[m] && confirmedKey !== k) {
       if (!(await confirmBuy(m))) return;
-      confirmedKey = k;   // a mode that stays on (HYPE or an armed buy) asks once per mode and bet
+      confirmedKey = m + '@' + S.betIdx;   // a mode that stays on (HYPE or an armed buy) asks once per mode and bet (Oz 12-14: the bet may have changed on the card, so read it now)
     }
     playRoundUI(m);
   }
@@ -1658,8 +1684,10 @@
     if (overlayUp()) return;
     if (e.code === 'Enter') return;
     onSpin(); });
-  $('#betUp').onclick = () => { if (!S.busy && S.betIdx < BETS.length - 1) { S.betIdx++; hud(); } };
-  $('#betDown').onclick = () => { if (!S.busy && S.betIdx > 0) { S.betIdx--; hud(); } };
+  $('#betUp').onclick = () => { stepBet(1); };
+  $('#betDown').onclick = () => { stepBet(-1); };
+  $('#mmBetUp').onclick = e => { e.stopPropagation(); stepBet(1); };
+  $('#mmBetDown').onclick = e => { e.stopPropagation(); stepBet(-1); };
   $('#turbo').onclick = () => { S.speed = (S.speed + 1) % 3; store.set('afterhours.speed', S.speed); rigSpeed(); hud(); };   // normal, turbo, super turbo
   $('#sound').onclick = () => { AU.setSound(!AU.soundOn); S.sound = AU.soundOn; hud(); };
   // autoplay picker

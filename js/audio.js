@@ -335,7 +335,7 @@
       // x50+ the champagne pop on top (layers and depth climb, the headline impact stays the same file)
       const v = +value || 2, L = lvl(v);
       fx('drop-impact'); fx('sub-boom', null, { rate: Math.max(0.8, 1 - Math.max(0, L - 2) * 0.02) });
-      const sh = DROP_SHOUTS[A.shoutI++ % DROP_SHOUTS.length]; fx(sh, 'drop');
+      const sh = DROP_SHOUTS[A.shoutI++ % DROP_SHOUTS.length]; mcShout(sh, 'drop', false);
       fx('crowd-cheer', null, { vol: v >= 10 ? 0.85 : 0.6 });
       if (v >= 4) fx('air-horn', null, { vol: v >= 10 ? 0.9 : 0.7 });
       if (v >= 50) fx('champagne-pop', null, { at: 0.35 });
@@ -364,6 +364,7 @@
   const lvl = v => Math.max(0, Math.round(2 * Math.log2(Math.max(1, +v || 1))));   // x2 = 2, x5 = 5, x10 = 7, x50 = 11, x250 = 16
   function cue(n, arg, opts) {
     const k = spd();
+    if (n === 'mc-lets-go' || n === 'mc-afterhours') { mcShout(n, arg, false); return; }   // Oz 12-14: 1 in 4 (VOLTA envelope landing)
     if (n === 'count-tick') { const t = performance.now(); if (t - lastTick < SPD[k].tick) return; lastTick = t; opts = Object.assign({ rate: 1 + Math.min(0.6, (+arg || 0) * 0.6), vol: 0.8 }, opts || {}); }
     else if (n === 'tumble-pop') opts = Object.assign({ rate: semi(Math.min(12, Math.max(0, ((arg | 0) - 1) * 2))) }, opts || {});
     else if (n === 'win-pop') { if (k === 2) return note(n, arg);   // super turbo: the pop alone, no second layer
@@ -385,11 +386,24 @@
     if (A.ctx && A.src[n] && !A.busy[n]) { A.q = A.q.filter(x => x !== n); A.q.unshift(n); pump(); }
     const t0 = performance.now(), iv = setInterval(() => { if (go()) clearInterval(iv); else if (performance.now() - t0 > 1500) { clearInterval(iv); note('logo-sting', 'skipped (not decoded)'); } }, 40);
   }
-  function trigger(n) { note('trigger', n); fx('trigger-sting'); fx('air-horn'); fx('crowd-cheer'); fx('mc-lets-go', 'trigger'); duck(2.2, 0.3); }
+  // Oz 12-14: the MC shouts (mc-drop, mc-lets-go, mc-afterhours) were a little much. Each opportunity rolls about 1 in 4 (Math.random, cosmetic
+  // only), never two in a row from consecutive opportunities, and the first bonus of a session always gets one. mc-big-win and mc-welcome-yacht
+  // are not gated. The horn, crowd and stings still play every time.
+  function mcShout(name, arg, bonus) {
+    const wasLast = A.mcLast; let go;
+    if (wasLast) go = false;
+    else if (bonus && !A.mcBonusHeard) go = true;
+    else go = Math.random() < 0.25;
+    A.mcLast = go; if (bonus && go) A.mcBonusHeard = true;
+    if (go) fx(name, arg); else note('mc-skipped', name);
+    return go;
+  }
+  A.mcLast = false; A.mcBonusHeard = false;
+  function trigger(n) { note('trigger', n); fx('trigger-sting'); fx('air-horn'); fx('crowd-cheer'); mcShout('mc-lets-go', 'trigger', true); duck(2.2, 0.3); }
   function bonusIntro(venue) {
     note('bonus-intro', venue); music(venue);
     fx('neon-buzz-on'); fx('crowd-cheer');
-    if (venue === 'Yacht') { fx('yacht-horn'); fx('mc-welcome-yacht', 'intro'); } else fx('mc-afterhours', 'intro');
+    if (venue === 'Yacht') { fx('yacht-horn'); fx('mc-welcome-yacht', 'intro'); } else mcShout('mc-afterhours', 'intro', true);
   }
   function retrigger(add) { note('retrigger', add); fx('vip-pass-chime', 6, { rate: semi(15) }); fx('air-horn'); }
   function upgrade(to) { note('upgrade', to); fx('record-scratch'); fx('crowd-cheer'); if (to === 'Yacht') fx('yacht-horn'); music(to); }

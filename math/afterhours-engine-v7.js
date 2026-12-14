@@ -1,3 +1,7 @@
+// AFTERHOURS engine v7 (2026-12-14, math v7). A copy of afterhours-engine-v6.js with two new set keys, strobe and bands (booleans), whose defaults are the
+// v6 rule (strobe = venue 3 or 4, bands = venue 1), so a math file without them plays round for round as on engine v6 (check-v7.js). A Beach set with
+// strobe: true, bands: false plays STROBE (lit cells, wild reels, wrRoll / wrMax / wrHold / wrRefillP) with no wristbands, no Nate. Upgrading from a
+// set without strobe clears lit cells and wild reels (no carry-over; a no-op on v6 math).
 // AFTERHOURS engine v6 (2026-12-13, math v6). A copy of afterhours-engine-v5.js with three new set keys, all off by default, so a math
 // file without them plays round for round as on engine v5 (engine-v6-identity.js, logs/engine-v6-identity-v6.log):
 //  - bonusFloor (x bet, bonus sets; Oz 2026-12-13): a bonus that STARTS in a set with bonusFloor X pays at least X in total. The floor
@@ -140,11 +144,11 @@ function prepSet(s, name) {
     saltW: Float64Array.from(s.saltW || [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]), saltK: s.saltK || 0, saltMin: s.saltMin || 1, gold: s.gold || 0,
     neonN: cdfOf(s.neonN || [0, 1]), neonM: cdfOf(s.neonM || Z12()), neonG: s.neonG ? cdfOf(s.neonG) : null,
     dropAt: s.dropAt || 4, dropW: cdfOf(s.dropW || Z12()),
-    bass: venue === 2 || venue === 4, strobe: venue === 3 || venue === 4, bands: venue === 1, bassStart: s.bassStart || 1,
+    bass: venue === 2 || venue === 4, strobe: s.strobe != null ? !!s.strobe : (venue === 3 || venue === 4), bands: s.bands != null ? !!s.bands : venue === 1, bassStart: s.bassStart || 1,
     spins: s.spins || 10, pb: s.pb || 0, b1: s.b1 || 0, bmax: s.bmax || 12, bandV: Float64Array.from(s.bandV || [1]), bandW: cdfOf(s.bandW || [1]),
     floorX: s.floorX || 0, floorTries: s.floorTries || 1000, floorTopUp: !!s.floorTopUp, bonusFloor: s.bonusFloor || 0,
     bouncerW: s.bouncerW ? cdfOf(s.bouncerW) : null,
-    collect: venue === 1 && !!s.collect, nateP: s.nateP || 0, nateX: s.nateX || 2, bandUpP: s.bandUpP || 0, friendsP: s.friendsP || 0, friendsW: cdfOf(s.friendsW || [1, 1, 1]), lastCall: s.lastCall !== false,
+    collect: venue === 1 && !!s.collect && (s.bands != null ? !!s.bands : true), nateP: s.nateP || 0, nateX: s.nateX || 2, bandUpP: s.bandUpP || 0, friendsP: s.friendsP || 0, friendsW: cdfOf(s.friendsW || [1, 1, 1]), lastCall: s.lastCall !== false,
     wrRoll: s.wrRoll == null ? 1 : s.wrRoll, wrMax: s.wrMax || R, wrHold: !!s.wrHold, wrRefillP: s.wrRefillP || 0,
     bouncerNoLow: !!s.bouncerNoLow, neonR: s.neonReels ? Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => s.neonReels.includes(r) ? 1 : 0)) : null, wr: Uint8Array.from([0, 1, 2, 3, 4, 5].map(r => (s.wr || [1, 2]).includes(r) ? 1 : 0)), next: s.next || null, retrig: s.retrig || 5,
   };
@@ -476,6 +480,7 @@ function bonus(g, P, name, start, rec) {
         const from = S.venue; if (S.collect) { upCollect = g.bandSum() * S.nateX; tot += upCollect; }
         S = P.sets[S.next]; upgrades++; change = { from: VENUES[from], to: VENUES[S.venue] };
         if (from === 1) { for (let i = 0; i < C; i++) if (g.sym[i] === BAND) { g.fx[i] = 0; g.bv[i] = 0; g.sym[i] = 0; } }   // wristbands paid out, cleared
+        if (!S.strobe) { g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); }   // v7: a Strobe Beach upgrading to Warehouse carries nothing over (no-op on v6 math: those arrays are already empty)
         if (from === 2) { g.bassLive = false; g.bassIdx = 0; }
         if (S.bass) { g.bassLive = true; g.bassIdx = S.bassStart; }   // Warehouse: Bass starts at x3 (bassStart 2); Yacht at x2 (keeps lit cells and wild reels)
         if (S.venue === 3 && from !== 3) { g.lit.fill(0); g.wreel.fill(0); g.wpend.fill(0); }

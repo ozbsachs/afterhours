@@ -1520,3 +1520,25 @@ img { -webkit-user-drag: none; }
   .mmSec { margin-top: 4px; }
 }
 /* ==== end OZ-12-14 BUY MENU ==== */
+/* ==== OZ-12-14b BONUS BAR: bigger, centred under the board where the MAX WIN plaque hung (the plaque is gone) ==== */
+/* Oz 12-14: a friend on a big monitor could not find the bar. Text is 0.165 of a cell (about 2.7% of the board width), chips solid and high contrast.
+   js layout() reserves the same height (BBF, PLQ, bbH) so nothing jumps when a bonus starts. */
+#bonusbar { margin-top: var(--bbGap, 8px); font-size: clamp(14px, calc(var(--cell) * 0.165), 34px); letter-spacing: 0.06em; column-gap: 0.45em; row-gap: 0.25em;
+  max-width: var(--machW, calc(var(--cell) * 6 + var(--rail) * 2)); width: 100%; line-height: 1.25; }
+#bonusbar span { background: var(--night); color: var(--text); padding: 0.18em 0.7em; border-radius: 999px; font-weight: 700;
+  box-shadow: 0 0 0 0.09em var(--accent), 0 0 0 0.16em var(--night), 0 0 0.7em color-mix(in srgb, var(--accent) 55%, transparent); text-shadow: none; }
+#bbSpins { color: var(--text); }
+#bbBuild { color: var(--accent); }
+#bbBuild.hot { background: var(--accent); color: var(--ink); text-shadow: none; }
+#bbTotal { background: var(--gold); color: var(--ink); box-shadow: 0 0 0 0.09em var(--ink), 0 0 0 0.16em var(--gold), 0 0 0.8em rgb(var(--gold-rgb) / 0.6); }
+#bonusbar span:empty { display: none; }
+@media (max-aspect-ratio: 4/5) { #bonusbar { font-size: clamp(13px, calc(var(--cell) * 0.22), 20px); } }
+/* ==== end OZ-12-14b BONUS BAR ==== */
+/* ==== OZ-12-14b BET ROW: the bet changes inside the FEATURES menu and on the CONFIRM card (same minus / plus art as the HUD) ==== */
+.betrow { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 1.5vh, 14px); flex: none; margin: clamp(2px, 0.6vh, 6px) 0 clamp(0px, 0.4vh, 4px); }
+.betrow .bl { font-family: var(--display); letter-spacing: 3px; font-size: clamp(11px, 1.8vh, 15px); color: var(--cyan-lt); text-shadow: 0 0 8px var(--cyan), var(--stroke); }
+.betrow b { font-family: var(--display); font-weight: 400; font-size: clamp(17px, 3.2vh, 28px); line-height: 1; min-width: 4.8em; text-align: center; color: var(--text); text-shadow: var(--stroke); white-space: nowrap; }
+.slab.bx { width: clamp(30px, 5.4vh, 44px); height: clamp(30px, 5.4vh, 44px); }
+.cardbox .betrow { margin-top: clamp(6px, 1.4vh, 12px); margin-bottom: 0; }
+@media (max-height: 520px) { .betrow { gap: 8px; margin: 1px 0 0; } .betrow b { font-size: 16px; } .slab.bx { width: 28px; height: 28px; } .cardbox .betrow { margin-top: 3px; } }
+/* ==== end OZ-12-14b BET ROW ==== */

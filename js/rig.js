@@ -89,7 +89,8 @@ async function mount(el, who) {
     const sk = guardIndices(new RigbySkeleton(data, { animation: 'idle', loop: true, ticker: app.ticker }));
     app.stage.addChild(sk);
     const c = chars[who] = { el, app, sk, canvas, names: data.animationNames, durs: Object.fromEntries(data.skeleton.animations.map(a => [a.name, a.duration])), until: 0, rank: 0, timer: 0, key: '' };
-    const ro = new ResizeObserver(() => { c.key = ''; }); ro.observe(el); c.ro = ro;
+    // phone 12-14: the ResizeObserver also lays out (a stopped ticker cannot), so a rig that comes back on screen restarts at once
+    const ro = new ResizeObserver(() => { c.key = ''; layout(c); }); ro.observe(el); c.ro = ro;
     // Olly v5 (12-13): measure only when the box changed (the ResizeObserver clears c.key); reading clientWidth every frame forced a style
     // and layout flush per frame and cost phones about two thirds of their frames
     app.ticker.add(() => { if (!c.key) layout(c); sk.timeScale = speed; });
@@ -114,7 +115,11 @@ function warm(c) {
 function layout(c) {
   const w = c.el.clientWidth, h = c.el.clientHeight, k = w + 'x' + h;
   if (k === c.key) return; c.key = k;
-  if (!w || !h) { c.sk.visible = false; return; }
+  // phone 12-14: a hidden rig (no box: phones hide both characters) stops its ticker. Any running rAF loop makes Blink recalc the style of
+  // every running CSS animation each frame (about 85 loops here), which was most of the phone's frame budget at idle
+  if (!w || !h) { c.sk.visible = false; if (c.app.ticker.started) c.app.ticker.stop(); syncSystemTicker(); return; }
+  if (!c.app.ticker.started) c.app.ticker.start();
+  syncSystemTicker();
   const who = c === chars.nate ? 'nate' : 'hostess';
   const s = Math.min(h / RIG_H, w / RIG_W[who]);
   const ox = Math.round(h * OVER.side), oy = Math.round(h * OVER.top);
@@ -122,6 +127,13 @@ function layout(c) {
   Object.assign(c.canvas.style, { left: -ox + 'px', top: -oy + 'px', width: cw + 'px', height: ch + 'px' });
   c.app.renderer.resize(cw, ch);
   c.sk.visible = true; c.sk.scale.set(s); c.sk.position.set(cw / 2, ch);
+}
+
+// Pixi's own system ticker (pointer and housekeeping) runs a rAF loop of its own: it runs only while some rig is on screen
+function syncSystemTicker() {
+  const T = window.PIXI && window.PIXI.Ticker && window.PIXI.Ticker.system; if (!T) return;
+  const on = Object.values(chars).some(c => c.app.ticker.started);
+  if (on && !T.started) T.start(); else if (!on && T.started) T.stop();
 }
 
 function play(who, anim = 'idle', holdMs) {
