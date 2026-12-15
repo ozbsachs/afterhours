@@ -2986,9 +2986,21 @@ function joint(c,x,y,angle,draw,dx=0,dy=0){
 function fill(c,color,x,y,w,h,angle=0){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,angle,0,Math.PI*2);c.fill()
 }
+// Only the overlap proof requests bounds. Include each animated joint's
+// transform and remove the viewport transform to get stage coordinates.
+let bounds
 function paint(c,id,x,y,w,h){
  const [a,b,sw,sh,ox,oy]=cells[id]
- c.drawImage(ART['cast/actors'],a,b,sw,sh,x??ox,y??oy,w??sw,h??sh)
+ x??=ox;y??=oy;w??=sw;h??=sh
+ if(bounds){
+  const matrix=bounds.stage.multiply(c.getTransform())
+  for(const u of [x,x+w])for(const v of [y,y+h]){
+   const p=matrix.transformPoint({x:u,y:v})
+   bounds.l=Math.min(bounds.l,p.x);bounds.r=Math.max(bounds.r,p.x)
+   bounds.t=Math.min(bounds.t,p.y);bounds.b=Math.max(bounds.b,p.y)
+  }
+ }
+ c.drawImage(ART['cast/actors'],a,b,sw,sh,x,y,w,h)
 }
 function shine(c,x,y,amount,r){
  if(amount<=0)return
@@ -3073,15 +3085,26 @@ function guard(c,key,[read,win,,t]){
    }
  },5*read,-5*snap)
 }
-window.drawCast=function(c,who,x,footY,height,timeMs,pose='idle',reduced=false){
+window.drawCast=function(c,who,x,footY,height,timeMs,pose='idle',reduced=false,onStage=false){
  const actor=who==='bouncer'?guard:who==='girl'?hostess:host
  if(!ART['cast/actors']||height<=0)return
  const state=sample(c,who,pose,timeMs,reduced)
  const [cx,foot,units]=actor===guard?[315,611,596]:actor===host?[301,1246,1239]:[1003,1246,1239]
- c.save();c.translate(x,footY);c.scale(height/units,height/units);c.translate(-cx,-foot)
+ c.save()
+ const balcony=onStage&&P.mobile
+ if(balcony){c.beginPath();c.rect(P.left,P.top,P.w,P.frameTop-P.top);c.clip()}
+ if(onStage&&P.proofBox)bounds={stage:c.getTransform().inverse(),l:Infinity,r:-Infinity,t:Infinity,b:-Infinity}
+ c.translate(x,footY);c.scale(height/units,height/units);c.translate(-cx,-foot)
  c.imageSmoothingQuality='medium'
  actor(c,pose,state,reduced,timeMs)
  c.restore()
+ if(bounds){
+  const {l,r,t,b}=bounds
+  bounds=null
+  const name=who==='man'?'hostL':'hostR'
+  P.proofAnchor?.(name,x,footY)
+  P.proofBox(name,l,t,r-l,(balcony?Math.min(b,P.frameTop):b)-t)
+ }
 }
 })()
 
@@ -3096,7 +3119,8 @@ function resize(){
  let ratio=min(2,Math.max(1,devicePixelRatio),2304/max(w,h))
  c.canvas.width=Math.round(w*ratio);c.canvas.height=Math.round(h*ratio)
  V.dx=w/2-k*(m?450:800);V.dy=h/2-k*(m?775:450)
- Object.assign(V,{left:-V.dx/k,top:-V.dy/k,w:w/k,h:h/k,mx:m?450:800,my:m?775:450,s:m?126:144,y:m?461:202,x:m?72:368})
+ const mx=m?450:800,s=m?126:136
+ Object.assign(V,{left:-V.dx/k,top:-V.dy/k,w:w/k,h:h/k,mx,my:m?775:450,s,y:m?432:177,x:mx-3*s,frameTop:m?256:4})
  c.setTransform(k*ratio,0,0,k*ratio,V.dx*ratio,V.dy*ratio)
  c.imageSmoothingQuality='low'
 }
@@ -3121,6 +3145,7 @@ function token(key,x,y,size=V.s){
  c.drawImage(a,x-w/2,y-h/2+size*(key==='vip'||key==='wild'?.009:.026),w,h)
 }
 function scene(id='roof',a=1){
+ if(a===1)V.sceneId=id
  const b=ART['scene/'+id]||ART['scene/roof'],k=max(V.w/b.width,V.h/b.height)
  c.save();c.globalAlpha=a
  if(V.mobile){
@@ -3129,16 +3154,56 @@ function scene(id='roof',a=1){
   c.drawImage(b,V.left+(V.w-w)*u,V.top,w,h)
   c.drawImage(b,0,b.height*.76,b.width,b.height*.24,V.left,V.top+h-2,V.w,V.h-h+2)
   rect(V.left,V.top+h-109,V.w,221,gradient(V.top+h-109,221,'#180f2b00','#180f2b','#180f2b00'))
- }else c.drawImage(b,V.mx-b.width*k/2,V.my-b.height*k/2,b.width*k,b.height*k)
+ }else{
+  // Lock the roof ledge under the shoes as cover zooms on wide displays.
+  // Limit the lift to the vertical crop available below the stage.
+  const h=b.height*k,lift=id==='roof'?min((h-V.h)/2,max(0,h-900)*.07):0
+  c.drawImage(b,V.mx-b.width*k/2,V.my-h/2-lift,b.width*k,h)
+ }
  rect(V.left,V.top,V.w,V.h,gradient(V.top,V.h,'#20134210','#140e2800','#0f092549','#090720c0'))
  c.restore()
 }
 function shell(e,t,M){
- let {x,y,s,mobile:m}=V,a=(m&&ART['speakers-mobile'])||ART.speakers||ART.cabinet,w=6*s,side=m?62:149,top=m?170:197
- for(let [ox,ow,dx,dw] of [[0,284,x-side-13,side],[284,968,x-13,w+26],[1252,284,x+w+13,side]]){
-  c.drawImage(a,ox,0,ow,270,dx,y-top-9,dw,top)
-  c.drawImage(a,ox,270,ow,663,dx,y-10,dw,4*s+20)
-  c.drawImage(a,ox,933,ow,91,dx,y+4*s+9,dw,69)
+ const {x,y,s,mobile:m}=V,a=(m&&ART['speakers-mobile'])||ART.speakers||ART.cabinet,w=6*s
+ const side=m?59:89,top=V.frameTop+(m?16:0),base=y+4*s,foot=m?969:753,left=x-13-side
+ V.proofBox?.('frame',left,V.frameTop,w+26+2*side,foot-V.frameTop)
+ // The hosts look over the club balcony on portrait. Reuse the cabinet's
+ // bevel as its front lip, leaving the middle clear for the title crest.
+ if(m){
+  path([[20,top-5],[880,top-5],[866,top+108],[34,top+108]],
+    gradient(top,98,'#452356','#291535','#160d27'),'#1b0b24',3)
+  for(const start of [8,514]){
+   c.drawImage(a,0,937,1536,87,start,V.frameTop,378,16)
+   V.proofBox?.(start<450?'balconyL':'balconyR',start,V.frameTop,378,16,'frame')
+  }
+ }
+ V.proofBox?.('title',x-13,top,w+26,y-top-9,'frame')
+ V.proofBox?.('reels',x,y,w,4*s,'frame')
+ for(const [ox,ow,dx,dw] of [[0,284,left,side],[284,968,x-13,w+26],[1252,284,x+w+13,side]]){
+  c.drawImage(a,ox,0,ow,270,dx,top,dw,y-top-9)
+  if(ox!==284)V.proofBox?.(ox?'speakerR':'speakerL',dx,top,dw,foot-top,'frame')
+  if(!m&&ox!==284){
+   // Repeat the middle driver to keep the cones round in the narrower cabinets.
+   const pitch=(4*s+20)/(663+244)
+   for(const [sy,sh,offset] of [[270,235,0],[505,244,235],[505,244,479],[749,184,723]]){
+    c.drawImage(a,ox,sy,ow,sh,dx,y-10+pitch*offset,dw,pitch*sh+.5)
+   }
+  }else c.drawImage(a,ox,270,ow,663,dx,y-10,dw,4*s+20)
+  c.drawImage(a,ox,933,ow,91,dx,base+9,dw,foot-base-9)
+ }
+ // Away from the rooftop the backplates have no terrace. Continue a narrow
+ // lip to each screen edge and let its shadow fade into the distant crowd.
+ if(!m&&V.sceneId!=='roof'){
+  const end=left-18,Y=548
+  for(const sign of [1,-1]){
+   c.save()
+   if(sign<0){c.translate(2*V.mx,0);c.scale(-1,1)}
+   path([[V.left,Y],[end,Y],[end-10,Y+11],[end-32,Y+108],[V.left,Y+108]],
+    gradient(Y,108,'#200f2d','#20102fc7','#20102f00'))
+   path([[V.left,Y],[end,Y],[end-6,Y+6],[V.left,Y+6]],gradient(Y,6,'#9b507d','#67335e','#361d41'))
+   V.proofBox?.(sign>0?'ledgeL':'ledgeR',sign>0?V.left:2*V.mx-end,Y,end-V.left,6)
+   c.restore()
+  }
  }
  if(e?.tease)V.teaseStage?.(M,e,t)
  rect(x-2,y-2,w+4,4*s+4,V.alt?gradient(y,4*s,'#25163b','#3e2550','#241638'):gradient(y,4*s,'#100c1c','#1b1027','#160f22','#100b1e'),12)
@@ -3754,7 +3819,7 @@ function prize(M,e,t,p){
 }
 function label(M,e,t){
  const {s:k,x,y}=P,{groups}=e
- const meter=y+4*k+(P.mobile?54:40),aim=x+(e.s.meter-.5)*1.19*k
+ const meter=P.deckY(),aim=P.channelX(e.s.meter-1)
  const placed=[]
  for(const [index,g] of groups.entries()){
   const dt=t-g.at
@@ -5198,26 +5263,33 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
   const a=ART['hud/'+id]
   if(a)c.drawImage(a,x-w/2,y-h/2,w,h)
  }
+ // The payout glint in contacts.js lands on the same channel as the LEDs.
+ P.deckY=()=>P.mobile?1023:793
+ P.channelX=i=>P.x+(i+.5)*P.s*1.19
  function deck(M){
-  const {mobile:m,x,y,s,mx}=P
+  const {mobile:m,s,mx}=P
   const {n,mult,pulse,press}=P.channels
-  const mid=y+4*s+(m?54:40),w=s*1.19,high=m?112:86,W=6*s+(m?145:228)
+  const mid=P.deckY(),w=s*1.19,high=m?94:70,W=m?894:1050
+  P.proofBox?.('meter',mx-W/2,mid-high/2,W,high)
   c.save()
   c.translate(0,mid)
   image('rail',mx,0,W,high)
-  const out=m?0:W/2-45
-  if(out)for(const sign of [-1,1]){
+  if(!m)for(const sign of [-1,1]){
+   const X=mx+sign*(W/2-40),angle=sign*.10,d=62
+   const span=d*(Math.cos(angle)+Math.abs(sin(angle)))
+   P.proofBox?.(sign<0?'platterL':'platterR',X-span/2,mid-span/2,span,span,'meter')
    c.save()
-   c.translate(mx+sign*out,0)
-   c.rotate(sign*.24)
-   image('platter',0,0,79)
+   c.translate(X,0)
+   c.rotate(angle)
+   image('platter',0,0,d)
    c.restore()
   }
   for(let i=0;i<4;i++){
-   const X=x+(i+.5)*w,lit=i<n,[word,tip,shadow,light]=lanes[i]
+   const X=P.channelX(i),lit=i<n,[word,tip,shadow,light]=lanes[i]
    const impulse=(!M.low&&lit&&i===n-1)?sin(pulse*PI):0
-   const well=w-7,H=m?75:52
-   c.save();c.translate(X,m?4:3)
+   const well=w-7,H=m?68:48
+   P.proofBox?.('lane'+i,X-well/2,mid-H/2,well,H+3,'meter')
+   c.save();c.translate(X,1)
    rect(-well/2,-H/2+1,well,H+1,lit?shadow:'#69456e',7)
    rect(-well/2,-H/2-1,well,H+1,'#0e0a1d',7)
    rect(-well/2+3,-H/2+2,well-6,H-6,gradient(-H/2,H,lit?shadow:'#382950',lit?'#241534':'#231536','#130e24'),6)
@@ -5246,12 +5318,15 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
    c.restore()
   }
   const active=!M.low&&press>0?sin(PI*sat(press*2.6)):0
-  c.save();c.translate(x+4.54*w,m?3:3);c.scale(1+active*.085,1+active*.085)
-  const tag='×'+mult,d=m?(mult>9?54:65):50
+  const X=P.channelX(4.04),scale=1+active*.085
+  const tag='×'+mult,d=m?(mult>9?52:61):44,tagW=.82*w
+  const span=(tagW+8+d*.082)*scale,height=(d+10+tagW*.042)*scale
+  P.proofBox?.('multiplier',X-span/2,mid-height/2,span,height,'meter')
+  c.save();c.translate(X,0);c.scale(scale,scale)
   c.transform(1,-.042,-.082,1,0,0)
-  txt(tag,0,5,d,'#a93829',w-5,8)
-  txt(tag,0,2,d,'#e5652e',w-5,0)
-  txt(tag,0,-2,d,gradient(-d*.35,d*.7,'#fffac2','#ffcc46','#ff8e37'),w-5,0)
+  txt(tag,0,4,d,'#a93829',tagW,8)
+  txt(tag,0,1,d,'#e5652e',tagW,0)
+  txt(tag,0,-3,d,gradient(-d*.35,d*.7,'#fffac2','#ffcc46','#ff8e37'),tagW,0)
   c.restore()
   c.restore()
  }
@@ -5273,7 +5348,10 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
   let down=state==='pressed',hi=state==='hover',small=r<=56
   if(!enabled)c.globalAlpha*=.55
   const cap=id==='turbo'?(M.superTurbo?'honey':on?'ice':'lilac'):on||hi?'ice':small?'lilac':'honey'
-  if(id==='turbo'&&hi&&!M.low)c.scale(1.045,1.045)
+  const zoom=id==='turbo'&&hi&&!M.low?1.045:1
+  const k=r/100*zoom
+  P.proofBox?.(id,x-98*k,y+((down?6:0)-104)*k,196*k,208*k,id==='plus'||id==='minus'?'betPanel':undefined)
+  if(zoom!==1)c.scale(zoom,zoom)
   if(down)c.translate(0,6)
   image(cap,0,0,196,208)
   c.translate(0,-5)
@@ -5291,8 +5369,8 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
    if(on){
     c.save();c.translate(0,-16);c.rotate(.7854)
     rect(-41,-10,82,20,ink,7);rect(-10,-41,20,82,ink,7);c.restore()
-   }else P.token('vip',0,-16,101)
-   txt(on?'OFF':'BUY',0,40,37,pearl,106,10)
+    txt('OFF',0,40,37,pearl,106,10)
+   }else P.token('vip',0,-1,136)
   }else if(id==='auto'){
    path([[-16,-32],[35,0],[-16,32]],ink)
    c.beginPath();c.arc(0,0,48,.13*PI,1.84*PI);c.strokeStyle=ink;c.lineWidth=10;c.stroke()
@@ -5310,7 +5388,9 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
   }
   c.restore()
  }
- function plaque(x,y,w,h){
+ function plaque(id,x,y,w,h){
+  // Include the 2 px stroke and the lower lip in the visual extent.
+  P.proofBox?.(id,x-w/2-1,y-.51*h-1,w+2,1.02*h+6)
   const shape=[[-.5,-.22],[-.43,-.46],[0,-.51],[.43,-.46],[.5,-.22],[.48,.29],[.4,.45],[0,.51],[-.4,.45],[-.48,.29]]
   const edge=(offset,scale,f,stroke)=>path(shape.map(([a,b])=>[x+a*w*scale,y+b*h*scale+offset]),f,stroke,2)
   edge(4,1,'#10081e','#11091b')
@@ -5318,7 +5398,9 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
   edge(0,.946,gradient(y-h/2,h,'#1a1230','#35214b','#231337'),'#1a0e27')
  }
  P.hud=(M,e,p)=>{
-  const {mobile:m,mx}=P,play=M.phase==='play',active=M.phase==='idle',mode=M.mode==='hype',a=m?157:125,b=m?743:1475,y=m?1253:678,r=m?126:92
+  const {mobile:m,mx}=P,play=M.phase==='play',active=M.phase==='idle',mode=M.mode==='hype'
+  const a=m?149:99,b=2*mx-a,y=m?1251:694,r=m?125:84
+  const bankX=m?155:134,stakeX=m?738:1466,stakeY=m?1469:842
   const label=(word,val,X,Y,w)=>{
    txt(word,X,Y,m?28:20,gold,w,4)
    txt(val,X,Y+(m?45:34),m?48:36,pearl,w,5)
@@ -5332,39 +5414,53 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
   }
   deck(M)
   if(m){
-   plaque(450,1466,894,138)
-   for(const X of [312,588])rect(X,1421,4,86,'#806092',2)
+   plaque('bank',450,1466,896,138)
+   for(const X of [306,577])rect(X,1421,4,86,'#806092',2)
+   P.proofBox?.('balance',6,1400,300,134,'bank')
+   P.proofBox?.('win',310,1400,267,134,'bank')
+   P.proofBox?.('betPanel',581,1400,314,134,'bank')
   }else{
-   plaque(a+5,840,251,95);plaque(b-5,840,251,95)
-   plaque(mx,869,371,60)
+   plaque('balance',bankX,840,250,92)
+   plaque('betPanel',stakeX,840,250,92)
+   plaque('win',mx,864,371,50)
   }
-  label('BALANCE',money(M.balance/100),a+(m?9:5),m?1443:822,m?258:220)
+  label('BALANCE',money(M.balance/100),bankX,m?1443:822,m?258:220)
   if(!m){
-   txt(free?'TOTAL WIN':'WIN',mx-(free?102:85),871,21,gold,132,4)
-   txt(money(income),mx+(free?67:42),869,35,pearl,181,5)
-  }else label(free?'TOTAL WIN':'WIN',money(income),mx,1443,245)
-  const stakeX=b-(m?4:5),wager=money((mode?3:1)*M.bet),canBet=active&&!M.auto
-  const key=M.btn('bet',stakeX,m?1469:842,m?120:116,m?129:90,'Bet menu, '+wager+' per spin',canBet)
+   txt(free?'TOTAL WIN':'WIN',mx-(free?102:85),865,21,gold,132,4)
+   txt(money(income),mx+(free?67:42),863,35,pearl,181,5)
+  }else label(free?'TOTAL WIN':'WIN',money(income),444,1443,245)
+  const bought=M.round&&!M.preview&&['play','intro','summary'].includes(M.phase)&&M.round.cost>3   // a bought round shows the price paid, not the base bet
+  const wager=money((bought?M.round.cost:mode?3:1)*M.bet),canBet=active&&!M.auto
+  const bw=m?120:116,bh=m?128:88
+  const key=M.btn('bet',stakeX,stakeY,bw,bh,'Bet menu, '+wager+' per spin',canBet)
+  P.proofBox?.('bet',stakeX-bw/2,stakeY-bh/2,bw,bh,'betPanel')
   const lit=key==='hover'||key==='pressed'
-  if(lit)rect(stakeX-(m?60:58),m?1410:804,m?120:116,m?115:77,'#764a9c69',12)
-  label(mode?'HYPE BET':'BET',wager,stakeX,m?1443:822,mode?(m?114:97):(m?136:116))
+  if(lit)rect(stakeX-bw/2,m?1410:804,bw,m?115:77,'#764a9c69',12)
+  const labelY=m?1443:822
+  txt(bought?'PAID':mode?'HYPE BET':'BET',stakeX-(canBet?8:0),labelY,m?28:20,gold,canBet?89:bw-6,4)
+  txt(wager,stakeX,labelY+(m?45:34),m?48:36,pearl,bw-6,5)
   if(canBet){
-   const X=stakeX+(mode?(m?68:59):(m?47:34)),Y=m?1442:822,d=m?10:7
+   const X=stakeX+(mode?49:m?36:28),Y=labelY,d=m?8:6
    path([[X-d,Y-d*.54],[X+d,Y-d*.54],[X,Y+d*.65]],lit?'#5ceacc':gold,ink,1.5)
   }
   if(free){
    let j=e.spin,fs=M.round.free[j-1]||{},n=fs.of||M.round.free.length
-   if(!m)plaque(b,507,228,94)
-   txt(fs.label||M.round.label||'',m?mx:b,m?1137:490,m?42:23,'#ffd775',m?326:184,5)
-   txt('SPIN '+j+' / '+n,m?mx:b,m?1201:524,m?41:28,pearl,m?292:187,5)
+   if(!m)plaque('free',stakeX,82,228,92)
+   else P.proofBox?.('free',mx-166,1107,332,119)
+   txt(fs.label||M.round.label||'',m?mx:stakeX,m?1137:65,m?42:23,'#ffd775',m?326:184,5)
+   txt('SPIN '+j+' / '+n,m?mx:stakeX,m?1195:99,m?41:28,pearl,m?292:187,5)
   }
-  if(M.auto)txt('AUTO  '+M.auto,b,m?1106:525,30,gold,170,5)
+  if(M.auto){
+   const X=m?mx:stakeX,Y=m?(free?1246:1101):575
+   P.proofBox?.('autoCount',X-88,Y-17,176,35)
+   txt('AUTO  '+M.auto,X,Y,28,gold,170,5)
+  }
   pad(M,'buy',a,y,r,mode?'Deactivate Hype':'Buy feature',active&&!M.auto,mode)
   pad(M,'spin',b,y,r,play?M.auto?'Stop autoplay':'Skip to result':'Spin',active||play,play||M.auto>0)
   for(let i=0;i<2;i++){
-   if(m&&free){if(i)pad(M,'sound',mx,1321,56,'Music and game sounds',true,M.panel==='mix');continue}
-   let yy=m?1186+i*134:610+109*i
-   let off=m?173:132,rs=m?56:44
+   if(m&&free){if(i)pad(M,'sound',mx,1327,56,'Music and game sounds',true,M.panel==='mix');continue}
+   let yy=m?1201+i*126:647+92*i
+   let off=m?186:131,rs=m?56:40
    pad(M,i?'sound':'settings',a+off,yy,rs,i?'Music and game sounds':'Menu and rules',!!i||active&&!M.auto,!!i&&M.panel==='mix')
    pad(M,i?'auto':'turbo',b-off,yy,rs,i?'Autoplay':M.speedLabel+' speed. Switch to '+['Turbo','Super Turbo','Normal'][M.speed],active&&!M.auto,!i&&M.turbo)
   }
@@ -5372,12 +5468,12 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
   if(active&&!M.panel&&!M.auto&&age<1190){
    c.save()
    c.globalAlpha*=sat((1190-age)/195)
-   const X=m?450:1337,Y=(m?1099:540)+(M.low?0:6*(1-sat(age/92)))
-   plaque(X,Y,m?320:217,m?61:45)
-   txt(M.speedLabel.toUpperCase(),X,Y+1,m?33:23,M.superTurbo?gold:M.turbo?'#66ffdf':pearl,m?283:180,4)
+   const X=m?mx:stakeX,Y=(m?1101:574)+(M.low?0:(m?6:2)*(1-sat(age/92)))
+   plaque('speed',X,Y,m?320:217,m?41:38)
+   txt(M.speedLabel.toUpperCase(),X,Y,m?29:23,M.superTurbo?gold:M.turbo?'#66ffdf':pearl,m?283:180,4)
    c.restore()
   }
-  for(let f of [-1,1])pad(M,f===1?'plus':'minus',b-(m?4:5)+f*(m?106:90),m?1469:842,m?35:26,f===1?'Raise bet':'Lower bet',active&&!M.auto&&(f===1?M.bet<20:M.bet>.1))
+  for(let f of [-1,1])pad(M,f===1?'plus':'minus',stakeX+f*(m?108:92),stakeY,m?35:26,f===1?'Raise bet':'Lower bet',active&&!M.auto&&(f===1?M.bet<20:M.bet>.1))
  }
 })()
 
@@ -5550,6 +5646,20 @@ function gate(type,skip=false){
   S.cue('settle',0,end)
  }
 }
+// A press while a round plays (slam stop) lands the CURRENT spin only: its tumbles and win show as settled, then the round carries on
+// (bonus entry, each free spin, the summary). Presses closer than 250 ms apart are ignored so a spam of clicks cannot race the round.
+let lastSlam=0
+function slam(){
+ const now=performance.now();if(now-lastSlam<250)return;lastSlam=now
+ const ev=plan.events,sp=ev[idx]?.spin||0
+ let j=idx
+ while(j<ev.length&&ev[j].duration&&(ev[j].spin||0)===sp&&ev[j].type!=='rest')j++
+ if(j===idx)j++
+ if(j>=ev.length){advance(0,true);return}
+ idx=j;played=Math.max(played,ev[j].t)
+ ci=plan.cues.findIndex(z=>z.at>=played);if(ci<0)ci=plan.cues.length
+ S.cancel();advance(0)
+}
 function advance(delta,skip=false){
  played+=delta
  let e=plan.events[idx]
@@ -5629,7 +5739,7 @@ function action(id){
  else if(id.startsWith('auto')){M.auto=M.count;begin(M.mode)}
  else if(id==='spin'){
   if(M.auto)M.auto=0
-  else if(M.phase==='play')advance(0,true)
+  else if(M.phase==='play')slam()
   else if(M.phase==='idle')begin(M.mode)
  }else if(D.features.some(f=>f.id===id)&&M.phase==='buy'){
   M.selected=id;focus('confirm')
@@ -5667,8 +5777,8 @@ function draw(){
    let pose=e?.tension&&t>=e.tease.start||e?.type==='encore'?'anticipate':['award','big','passes','cross'].includes(e?.type)?'win':'idle'
    function cast(){
     for(let [who,left] of [['man',true],['girl',false]]){
-     const pos=M.mobile?[left?183:715,568,455]:[left?130:1460,!left&&e?.spin?460:546,!left&&e?.spin?334:367]
-     window.drawCast?.(c,who,...pos,M.now,pose,M.low)
+     const pos=M.mobile?[left?183:715,568,455]:[left?130:1460,546,367]
+     window.drawCast?.(c,who,...pos,M.now,pose,M.low,true)
     }
    }
    if(M.mobile)cast()
