@@ -5456,7 +5456,7 @@ Object.assign(P,{plaque,amount,trophy,admission,counter,primeAwards})
    txt('AUTO  '+M.auto,X,Y,28,gold,170,5)
   }
   pad(M,'buy',a,y,r,mode?'Deactivate Hype':'Buy feature',active&&!M.auto,mode)
-  pad(M,'spin',b,y,r,play?M.auto?'Stop autoplay':'Skip to result':'Spin',active||play,play||M.auto>0)
+  pad(M,'spin',b,y,r,play?M.auto?'Stop autoplay':'Speed up':'Spin',active||play,play||M.auto>0)
   for(let i=0;i<2;i++){
    if(m&&free){if(i)pad(M,'sound',mx,1327,56,'Music and game sounds',true,M.panel==='mix');continue}
    let yy=m?1201+i*126:647+92*i
@@ -5581,7 +5581,7 @@ async function begin(id,showcase=false){
  const cost=Math.round(r.cost*M.bet*100)
  demo=M.replay=showcase
  if(!demo)M.balance-=cost
- paid=false;M.round=r;M.last=0
+ paid=false;M.round=r;M.last=0;boostSpin=spaceDown&&slamOK()?0:null
  plan=AHScore(r,M.board,M.turbo,M.low,M.superTurbo)
  played=idx=ci=0;lastTime=performance.now()
  S.cancel();S.mode(id==='black'?'black':'roof');S.intensity(0);focus('play')
@@ -5622,7 +5622,7 @@ function audition(i){
 function home(){
  M.board=M.round.venue?M.round.steps.at(-1).board:plan.final
  if(demo)M.board=D.initial
- demo=M.replay=false;S.mode('roof');S.intensity(0);focus('idle');wait=M.superTurbo?95:M.turbo?157:417
+ demo=M.replay=false;boostSpin=null;S.mode('roof');S.intensity(0);focus('idle');wait=M.superTurbo?95:M.turbo?157:417
 }
 function gate(type,skip=false){
  if(preview){
@@ -5646,31 +5646,34 @@ function gate(type,skip=false){
   S.cue('settle',0,end)
  }
 }
-// A press while a round plays (slam stop) lands the CURRENT spin only: its tumbles and win show as settled, then the round carries on
-// (bonus entry, each free spin, the summary). Presses closer than 250 ms apart are ignored so a spam of clicks cannot race the round.
-let lastSlam=0
+// Oz 2026-12-16: a press while a round plays (SPIN, Space, a tap) only SPEEDS UP the current spin (x4); it never jumps ahead.
+// Every tumble, win, bonus entry, free spin and the summary still plays. The boost ends when the next spin starts; holding Space
+// keeps it on. Gates (bonus intro, summary) always wait for a fresh press. Holding Space while idle keeps spinning, round after round.
+const BOOST=4,slamOK=()=>true
+let boostSpin=null,spaceDown=false,pendingSpin=false
 function slam(){
- const now=performance.now();if(now-lastSlam<250)return;lastSlam=now
- const ev=plan.events,sp=ev[idx]?.spin||0
- let j=idx
- while(j<ev.length&&ev[j].duration&&(ev[j].spin||0)===sp&&ev[j].type!=='rest')j++
- if(j===idx)j++
- if(j>=ev.length){advance(0,true);return}
- idx=j;played=Math.max(played,ev[j].t)
- ci=plan.cues.findIndex(z=>z.at>=played);if(ci<0)ci=plan.cues.length
- S.cancel();advance(0)
+ if(!slamOK()||!plan)return
+ boostSpin=plan.events[idx]?.spin||0
 }
+function rate(e){
+ if(boostSpin==null)return 1
+ if((e?.spin||0)!==boostSpin){if(spaceDown&&slamOK()){boostSpin=e?.spin||0;return BOOST}boostSpin=null;return 1}
+ return BOOST
+}
+const KEEP=new Set(['win','bank','tier','vip','trigger','hit','wild','mult'])   // the cues that still sound while sped up
 function advance(delta,skip=false){
- played+=delta
+ const k=rate(plan.events[idx])
+ played+=delta*k
  let e=plan.events[idx]
  while(e&&(skip||played>=e.t+e.duration)){
-  if(!e.duration){played=e.t;gate(e.type,skip);return}
+  if(!e.duration){played=e.t;boostSpin=null;gate(e.type,skip);return}
   e=plan.events[++idx]
  }
  if(!e){gate('end');return}
- while(ci<plan.cues.length&&plan.cues[ci].at<=played+36&&plan.cues[ci].at<e.t+e.duration){
+ const kk=rate(e)
+ while(ci<plan.cues.length&&plan.cues[ci].at<=played+36*kk&&plan.cues[ci].at<e.t+e.duration){
   const cue=plan.cues[ci++]
-  S.cue(cue.name,cue.n,Math.max(0,cue.at-played),cue.gain)
+  if(kk===1||KEEP.has(cue.name)&&cue.at>=e.t)S.cue(cue.name,cue.n,Math.max(0,(cue.at-played)/kk),cue.gain)
  }
  if((e.type==='cross'||e.type==='upgrade')&&played-e.t>e.duration*.46)S.mode(e.to||M.round.venue)
  let intensity=e.s.meter
@@ -5695,7 +5698,7 @@ function action(id){
    S.cue('click',1)
   }
  }
- else if(id==='bet'&&paid&&!M.auto)panel('bets')
+ else if(id==='bet'&&paid&&!busy&&!M.auto)panel('bets')
  else if(id.startsWith('wager-')&&M.panel==='bets'){
   const v=bets[+id.slice(6)]
   if(v&&affords(v)){
@@ -5712,7 +5715,7 @@ function action(id){
   M.reviewCards=false;focus(next)
  }
  else if(id==='close')focus('idle')
- else if(id==='plus'||id==='minus'){M.bet=bets[bets.indexOf(M.bet)+(id==='plus'?1:-1)]||M.bet;M.last=0}
+ else if((id==='plus'||id==='minus')&&!busy&&paid){M.bet=bets[bets.indexOf(M.bet)+(id==='plus'?1:-1)]||M.bet;M.last=0}
  else if(id==='buy'&&M.mode==='hype')M.mode='base'
  else if(['dev','wins'].includes(id)&&!test){}
  else if(['buy','auto','settings','info','dev','wins'].includes(id)){M.page=0;focus(id)}
@@ -5814,6 +5817,8 @@ function frame(now){
   M.now=now;M.t=now-start
   if(M.phase==='play')advance(dt)
   else if(M.phase==='idle'&&M.auto&&(wait-=dt)<=0)begin(M.mode)
+  else if(M.phase==='idle'&&spaceDown&&paid&&!busy&&!M.panel&&(wait-=dt)<=0)action('spin')   // Space held: keep spinning
+  else if(M.phase==='idle'&&pendingSpin&&paid&&!busy&&(wait-=dt)<=0){pendingSpin=false;action('spin')}
   else if(M.phase==='load'&&ready&&(M.t>1280||audit||test)){focus(audit||M.skipIntro?'idle':'welcome');window.AH.ready=true}
   draw();count++
  }
@@ -5825,7 +5830,10 @@ c.canvas.addEventListener('click',ev=>{
  const b=M.panelBounds
  if(!b||Math.abs(x-b.x)>b.w/2||Math.abs(y-b.y)>b.h/2)action('panel-close')
 })
+addEventListener('keyup',ev=>{if(ev.code==='Space')spaceDown=false})
+addEventListener('blur',()=>{spaceDown=false})
 addEventListener('keydown',ev=>{
+ if(ev.code==='Space'&&ev.repeat&&!M.panel&&ev.target.type!=='range'){ev.preventDefault();return}   // a held key: the frame loop handles it
  if(ev.repeat||ev.ctrlKey||ev.metaKey||ev.altKey)return
  let phase=M.phase
  if(M.panel){
@@ -5833,7 +5841,8 @@ addEventListener('keydown',ev=>{
   return
  }
  if(ev.target.type==='range')return
- if(ev.code==='Space'&&(phase==='idle'||phase==='play')){ev.preventDefault();action('spin')}
+ if(ev.code==='Space'&&(phase==='idle'||phase==='play')){ev.preventDefault();if(!M.auto)spaceDown=true;action('spin')}
+ else if(ev.code==='Space'&&(phase==='intro'||phase==='summary')){ev.preventDefault();action(phase==='intro'?'enter':'return')}
  else if(!test&&/^(KeyD|KeyW|Digit[1-5])$/.test(ev.code)){}
  else if(ev.code==='KeyD'&&phase==='idle'&&!M.auto)action('dev')
  else if(ev.code==='KeyW'&&phase==='idle'&&!M.auto)action('wins')
