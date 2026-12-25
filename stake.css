@@ -1,0 +1,21 @@
+/* AFTERHOURS, Stake Engine build only: the error panel and the replay line. Palette vars and the display face from stake-zip.css :root.
+   Solid plates and hard offset shadows like the cabinet signs; no glows, no gradients. */
+#stakeErr { position: absolute; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(var(--ink-rgb), 0.88); }
+#stakeErr.on { display: flex; }
+#stakeErr .sebox { max-width: 420px; width: 100%; text-align: center; padding: 22px 22px 24px; }
+#stakeErr h2 { margin: 0 0 12px; font: 400 28px/1.1 var(--display); letter-spacing: 3px; text-transform: uppercase; color: var(--ivory); text-shadow: 0 3px 0 var(--raspberry); }
+#stakeErr .semsg { margin: 0 0 20px; font: 600 17px/1.4 var(--body); color: var(--ivory); letter-spacing: 0.2px; }
+#stakeErr .sebtns { display: flex; justify-content: center; gap: 12px; padding-bottom: 6px; }
+#replayInfo { position: absolute; left: 50%; top: max(6px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 55; width: max-content; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 10px;
+  background: var(--plum); border: 2px solid var(--line); box-shadow: inset 0 0 0 2px var(--violet), 0 3px 0 var(--line);
+  color: var(--mango); font: 400 15px/1.2 var(--display); letter-spacing: 1px; text-align: center; pointer-events: none; }
+@media (max-height: 300px) {
+  #replayInfo { font-size: 10px; padding: 2px 8px; top: 2px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--violet), 0 2px 0 var(--line); }
+  #stakeErr { padding: 8px; }
+  #stakeErr .sebox { padding: 12px 14px 14px; }
+  #stakeErr h2 { font-size: 20px; margin-bottom: 6px; }
+  #stakeErr .semsg { font-size: 14px; margin-bottom: 12px; }
+  #stakeErr .sebtns button { min-height: 36px; padding: 7px 20px 9px; font-size: 16px; }
+}
+.stake-replay #modeBtn, .stake-replay #autoBtn { visibility: hidden; }
+.stake-replay .val.bal { opacity: 0.35; }

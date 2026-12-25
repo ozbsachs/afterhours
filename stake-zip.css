@@ -1,0 +1,50 @@
+/* AFTERHOURS Stake build: palette variables and classes the shared stake.css expects, plus the details panel.
+   Game palette: ink plum #39153F, violet #733C97, cyan #46D3E6, raspberry #EE397A, mango #FFB525, ivory #FFF0C5.
+   Keys are solid and bevelled like the in-game keys: flat fills, hard offset lips, no gradients, no glows.
+   The display face is Lilita One (SIL OFL 1.1, fonts/OFL-LilitaOne.txt), shipped as a FILE next to this sheet:
+   Engine's CSP is font-src 'self', so never inline it as a data: URL. */
+@font-face{font-family:"AH Display";src:url("fonts/LilitaOne-latin.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+:root{
+ --ink-rgb:57,21,63;--plum:#39153F;--plum-deep:#240d29;--violet:#733C97;--violet-lo:#4e2668;--cyan:#46D3E6;--raspberry:#EE397A;
+ --mango:#FFB525;--mango-hi:#FFDC8A;--mango-lo:#C9761A;--ivory:#FFF0C5;--line:#1a0d2d;
+ --mag:#EE397A;--mag-rgb:238,57,122;--gold:#FFB525;--text:#FFF0C5;
+ --display:"AH Display","Lilita One","Arial Black","Segoe UI Black","Helvetica Neue",Arial,sans-serif;
+ --body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif
+}
+.panel{background:var(--plum);border:3px solid var(--line);border-radius:16px;color:var(--ivory);
+ box-shadow:inset 0 0 0 3px var(--violet),inset 0 6px 0 3px #8a54ad,0 7px 0 var(--line)}
+/* solid bevelled keys: top light edge, bottom shade edge, a hard lip underneath that the key sinks onto */
+#stakeErr button,#ahInfo button{position:static;transform:none;pointer-events:auto;cursor:pointer;
+ color:var(--line);background:var(--mango);border:3px solid var(--line);border-radius:12px;padding:11px 28px 13px;min-height:48px;min-width:120px;
+ font:400 19px/1 var(--display);letter-spacing:1.5px;text-transform:uppercase;
+ box-shadow:inset 0 4px 0 var(--mango-hi),inset 0 -5px 0 var(--mango-lo),0 6px 0 var(--line);
+ transition:transform 70ms ease-out,box-shadow 70ms ease-out}
+#stakeErr button:hover,#ahInfo button:hover{background:#ffc445}
+#stakeErr button:active,#ahInfo button:active{transform:translateY(5px);box-shadow:inset 0 3px 0 var(--mango-hi),inset 0 -2px 0 var(--mango-lo),0 1px 0 var(--line)}
+#stakeErr button:focus-visible,#ahInfo button:focus-visible{outline:3px solid var(--cyan);outline-offset:4px}
+#stakeErr{pointer-events:auto}
+/* The Details tab: the rules as real text, on the game's plum, set like the cabinet signs. */
+#ahInfo{position:fixed;inset:0;z-index:70;display:none;overflow:auto;background:rgba(36,13,41,.97);color:var(--ivory);
+ font:500 15px/1.5 var(--body);letter-spacing:.15px;padding:18px 14px 34px;pointer-events:auto;user-select:text;
+ scrollbar-color:var(--violet) var(--plum-deep)}
+#ahInfo.on{display:block}
+#ahInfo .in{max-width:760px;margin:0 auto;padding:6px 22px 22px;background:var(--plum);border:3px solid var(--line);border-radius:16px;
+ box-shadow:inset 0 0 0 3px var(--violet),0 7px 0 var(--line)}
+#ahInfo h2{font:400 21px/1.15 var(--display);letter-spacing:2.5px;text-transform:uppercase;color:var(--mango);margin:24px 0 10px;
+ text-shadow:0 2px 0 var(--line);padding-bottom:6px;border-bottom:3px solid var(--violet)}
+#ahInfo h2:first-child{font-size:30px;letter-spacing:3.5px;color:var(--ivory);text-align:center;border-bottom:0;margin-top:16px;text-shadow:0 3px 0 var(--raspberry)}
+#ahInfo b{font-weight:800;color:var(--ivory);letter-spacing:.4px}
+#ahInfo p{margin:8px 0}
+#ahInfo table{width:100%;border-collapse:separate;border-spacing:0;margin:10px 0;font-size:14px;font-variant-numeric:tabular-nums;
+ background:var(--plum-deep);border:3px solid var(--line);border-radius:12px;overflow:hidden}
+#ahInfo th{font:400 14px/1.2 var(--display);letter-spacing:1.5px;color:var(--line);background:var(--cyan);padding:8px 8px 7px;text-align:left;border-bottom:3px solid var(--line)}
+#ahInfo td{border-bottom:2px solid var(--violet-lo);padding:6px 8px;text-align:left}
+#ahInfo tr:last-child td{border-bottom:0}
+#ahInfo tbody tr:nth-child(even) td{background:rgba(115,60,151,.22)}
+#ahInfo td.num,#ahInfo th:not(:first-child){text-align:right;white-space:nowrap}
+#ahInfo td.num{color:var(--mango);font-weight:700}
+#ahInfo ul{padding-left:0;margin:6px 0;list-style:none}
+#ahInfo li{margin:8px 0;padding-left:18px;position:relative}
+#ahInfo li::before{content:"";position:absolute;left:2px;top:.55em;width:8px;height:8px;background:var(--raspberry);border:2px solid var(--line);transform:rotate(45deg)}
+#ahInfo .note{color:#e6cfe9;font-size:13px;font-weight:500}
+#ahInfo a{color:var(--cyan)}
